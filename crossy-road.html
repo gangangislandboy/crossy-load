@@ -4417,7 +4417,7 @@
     // spoiler
     piece(GS.box(0.14, 0.2, 0.9, 0), gold, -1.2, 0.54, 0, g);
     // headlight glow
-    var hl = new THREE.Mesh(GS.sphere(0.08, 8), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 }));
+    var hl = new THREE.Mesh(GS.ball(0.08, 8), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 }));
     hl.position.set(1.25, 0.32, 0.32);
     g.add(hl);
     var hl2 = hl.clone();
