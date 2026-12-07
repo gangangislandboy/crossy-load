@@ -8259,7 +8259,7 @@
     if (!id || id === raceSelfId) return null;
     var chId = typeof p.ch === "string" ? p.ch : "chicken";
     var grp = new THREE.Group();
-    grp.visible = false;
+    grp.visible = true;
     var model = buildCharacter(chId);
     grp.add(model);
     var label = worldNameLabel(p.name);
@@ -8278,7 +8278,7 @@
     scene.add(grp);
     var av = { id: id, ch: chId, name: p.name, grp: grp, model: model, label: label, x: x, z: z, tx: x, tz: z, yaw: 0, tyaw: 0, team: p.team };
     raceAvatars.push(av);
-    console.log('RACE avatar added', id, 'total', raceAvatars.length);
+
     return av;
   }
 
@@ -8300,11 +8300,12 @@
     av.tx = tx;
     av.tz = tz;
     av.team = p.team;
+    av.grp.visible = true;
   }
 
   function updateRaceAvatars(dt) {
     if (!raceActive) { /* console.log('updateRaceAvatars skip, raceActive false'); */ return; }
-    console.log('updateRaceAvatars called, racePlayers', racePlayers.length, 'avatars', raceAvatars.length);
+
     // sync list
     var ids = racePlayers.map(function (p) { return p.id; }).filter(function (id) { return id !== raceSelfId; });
     for (var i = raceAvatars.length - 1; i >= 0; i--) {
@@ -8557,7 +8558,7 @@
     if (!id || id === worldSelfId) return null;
     var chId = typeof p.ch === "string" ? p.ch : "chicken";
     var grp = new THREE.Group();
-    grp.visible = false;
+    grp.visible = true;
     var model = buildCharacter(chId);
     grp.add(model);
     var label = worldNameLabel(p.name);
@@ -8602,6 +8603,7 @@
     if (isFinite(p.z)) friend.tz = Number(p.z);
     if (isFinite(p.yaw)) friend.tyaw = Number(p.yaw);
     friend.on = p.on === 0 ? 0 : 1;
+    friend.grp.visible = true;
     worldRefreshFriendButton();
   }
 
@@ -8720,6 +8722,7 @@
     peer.on("open", function () {
       opened = true;
       worldRenderStatus();
+      setTimeout(function () { if (worldModal) worldModal.hidden = true; }, 2500);
     });
 
     peer.on("connection", function (conn) { worldAcceptConn(conn); });
@@ -8843,7 +8846,7 @@
       return;
     }
     if (msg.t === "pos") {
-      console.log('HOST recv pos from', id, msg.x, msg.z);
+
       worldUpsertFriend({ id: id, name: msg.name, ch: msg.ch, x: msg.x, z: msg.z, yaw: msg.yaw, on: msg.on });
       worldBroadcast({
         t: "pos", id: id, name: worldNameOf(msg.name), ch: msg.ch,
@@ -8861,10 +8864,12 @@
       if (msg.room) worldRoom = String(msg.room);
       if (Array.isArray(msg.friends)) msg.friends.forEach(worldUpsertFriend);
       worldRenderStatus();
+      // Auto-close the modal so the shared world is visible.
+      setTimeout(function () { if (worldModal) worldModal.hidden = true; }, 2500);
       return;
     }
     if (msg.t === "join") { worldUpsertFriend(msg); worldRenderStatus(); return; }
-    if (msg.t === "pos") { console.log('GUEST recv pos', msg.id, msg.x, msg.z); worldUpsertFriend(msg); return; }
+    if (msg.t === "pos") {  worldUpsertFriend(msg); return; }
     if (msg.t === "left") { worldRemoveFriend(String(msg.id || "")); worldRenderStatus(); return; }
     if (msg.t === "full") { worldFail("This world is full."); return; }
   }
