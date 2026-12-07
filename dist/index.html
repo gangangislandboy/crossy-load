@@ -9714,7 +9714,7 @@
   }
 
   document.addEventListener("keydown", function (e) {
-    if (e.altKey && (e.key === "c" || e.key === "C")) {
+    if ((e.altKey && (e.key === "c" || e.key === "C")) || e.key === "F2") {
       e.preventDefault();
       if (!isAdmin) {
         isAdmin = true;
