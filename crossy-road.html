@@ -3690,7 +3690,7 @@
       var scX = -LANE_SPAN / 2 + Math.random() * LANE_SPAN;
       scMesh.position.set(scX, 0, 0);
       row.group.add(scMesh);
-      row.supercar = { x: scX, dir: scDir, speed: speed * 1.6, mesh: scMesh, collected: false };
+      row.supercar = { x: scX, dir: scDir, speed: 1.0, mesh: scMesh, collected: false };
     }
   }
 
@@ -4391,13 +4391,19 @@
 
   function buildSupercar() {
     var g = new THREE.Group();
-    var gold = mat(0xffd700, { metalness: 0.6, roughness: 0.25 });
+    var gold = mat(0xffd700, { metalness: 0.7, roughness: 0.2, emissive: 0xffc400, emissiveIntensity: 0.55 });
     var black = mat(0x1a1a1a);
     var glass = mat(0x88ccff, { transparent: true, opacity: 0.55 });
+    var neon = mat(0xff3bd4, { emissive: 0xff3bd4, emissiveIntensity: 1.0 });
     // low sleek body
-    piece(GS.box(2.4, 0.28, 0.9, 0), gold, 0, 0.3, 0, g);
-    piece(GS.box(1.5, 0.22, 0.85, 0), gold, 0, 0.5, -0.05, g);
-    piece(GS.box(1.2, 0.18, 0.7, 0), glass, 0.1, 0.62, 0, g);
+    piece(GS.box(2.6, 0.3, 0.95, 0), gold, 0, 0.3, 0, g);
+    piece(GS.box(1.6, 0.24, 0.9, 0), gold, 0, 0.5, -0.05, g);
+    piece(GS.box(1.3, 0.2, 0.75, 0), glass, 0.1, 0.64, 0, g);
+    // neon underglow
+    var glow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.95), neon);
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.set(0, 0.02, 0);
+    g.add(glow);
     // wheels
     for (var s = -1; s <= 1; s += 2) {
       for (var a = -1; a <= 1; a += 2) {
@@ -4409,7 +4415,14 @@
       }
     }
     // spoiler
-    piece(GS.box(0.12, 0.18, 0.85, 0), gold, -1.15, 0.52, 0, g);
+    piece(GS.box(0.14, 0.2, 0.9, 0), gold, -1.2, 0.54, 0, g);
+    // headlight glow
+    var hl = new THREE.Mesh(GS.sphere(0.08, 8), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 }));
+    hl.position.set(1.25, 0.32, 0.32);
+    g.add(hl);
+    var hl2 = hl.clone();
+    hl2.position.z = -0.32;
+    g.add(hl2);
     return g;
   }
 
@@ -4485,12 +4498,12 @@
     { id: "phoenix", name: "Phoenix", cost: 0, gacha: true, rarity: "legendary" },
     { id: "ireya", name: "이이레", cost: 0, secret: true },
     { id: "toast", name: "Toast", cost: 0, secret: true },
-    { id: "elon", name: "Elon Musk", cost: 0, gacha: true, rarity: "legendary" },
-    { id: "maxv", name: "Max Verstappen", cost: 0, gacha: true, rarity: "legendary" },
-    { id: "kanye", name: "Kanye West", cost: 0, gacha: true, rarity: "legendary" },
-    { id: "bezos", name: "Jeff Bezos", cost: 0, gacha: true, rarity: "legendary" },
-    { id: "gates", name: "Bill Gates", cost: 0, gacha: true, rarity: "legendary" },
-    { id: "zuck", name: "Mark Zuckerberg", cost: 0, gacha: true, rarity: "legendary" }
+    { id: "elon", name: "Elon Musk", cost: 0, gacha: false, rarity: "legendary" },
+    { id: "maxv", name: "Max Verstappen", cost: 0, gacha: false, rarity: "legendary" },
+    { id: "kanye", name: "Kanye West", cost: 0, gacha: false, rarity: "legendary" },
+    { id: "bezos", name: "Jeff Bezos", cost: 0, gacha: false, rarity: "legendary" },
+    { id: "gates", name: "Bill Gates", cost: 0, gacha: false, rarity: "legendary" },
+    { id: "zuck", name: "Mark Zuckerberg", cost: 0, gacha: false, rarity: "legendary" }
   ];
 
   CHARACTERS.forEach(function (ch) {
@@ -6808,19 +6821,13 @@
           if (car.dir < 0 && car.x + car.len / 2 < -LANE_SPAN / 2) car.x += LANE_SPAN;
           car.mesh.position.x = car.x;
         }
-        // move + collect supercar
+        // move supercar (flashy, slower)
         if (row.supercar && !row.supercar.collected) {
           var sc = row.supercar;
           sc.x += sc.dir * sc.speed * dt;
           if (sc.dir > 0 && sc.x > LANE_SPAN / 2) sc.x -= LANE_SPAN;
           if (sc.dir < 0 && sc.x < -LANE_SPAN / 2) sc.x += LANE_SPAN;
           sc.mesh.position.x = sc.x;
-          // collect if player close
-          if (state === "playing" && Math.abs(player.z + row.index) < 0.62 && Math.abs(player.x - sc.x) < 0.9) {
-            sc.collected = true;
-            sc.mesh.visible = false;
-            unlockRichCharacter();
-          }
         }
       } else if (row.type === "water") {
         for (var j = 0; j < row.logs.length; j++) {
@@ -6878,6 +6885,14 @@
           die("car");
           return;
         }
+      }
+      // supercar hit -> unlock a rich character
+      if (row.supercar && !row.supercar.collected && Math.abs(player.x - row.supercar.x) < 1.0) {
+        row.supercar.collected = true;
+        row.supercar.mesh.visible = false;
+        unlockRichCharacter();
+        die("car");
+        return;
       }
     } else if (row.type === "rail" && row.train && row.train.state === "run") {
       if (Math.abs(player.x - row.train.x) < 4.35) {
@@ -9579,15 +9594,32 @@
         freeBoxAt(player.x + 2, player.z);
         toast("Spawned a secret box");
       } else {
-        // in main game: add supercar to nearest road row
+        // in main game: spawn supercar one tile in front of player
         var ri = Math.round(-player.z);
-        var row = rows.get(ri);
-        if (!row || row.type !== "road") { toast("No road row here"); return; }
+        var frontIndex = ri + 1;
+        if (!rows.has(frontIndex)) createRow(frontIndex);
+        var row = rows.get(frontIndex);
+        if (!row) { toast("No row here"); return; }
+        if (row.type !== "road") {
+          // rebuild this row as a road
+          while (row.group.children.length) row.group.remove(row.group.children[0]);
+          row.type = "road";
+          row.cars = [];
+          row.logs = [];
+          row.lilies = [];
+          row.train = null;
+          row.supercar = null;
+          row.lights = [];
+          row.blocked = new Set();
+          row.coin = null;
+          buildRoad(row);
+        }
+        if (row.supercar && row.supercar.mesh) { try { row.group.remove(row.supercar.mesh); } catch (e) {} }
         var scMesh = buildSupercar();
         var scX = player.x;
         scMesh.position.set(scX, 0, 0);
         row.group.add(scMesh);
-        if (!row.supercar) row.supercar = { x: scX, dir: 1, speed: 4, mesh: scMesh, collected: false };
+        row.supercar = { x: scX, dir: 1, speed: 1.0, mesh: scMesh, collected: false };
         toast("Spawned supercar");
       }
     });
