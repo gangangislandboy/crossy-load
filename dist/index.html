@@ -2276,6 +2276,8 @@
           <input id="raceCodeInput" type="text" maxlength="20" placeholder="CODE" autocomplete="off" spellcheck="false" />
           <button class="btn btn-primary sm" id="joinRaceBtn" type="button">Join</button>
         </div>
+        <button class="btn btn-ghost dark" id="directRaceBtn" type="button">Direct Connect (same network)</button>
+        <div class="live-list" id="raceNearbyList"></div>
         <p class="auth-error" id="raceError"></p>
       </div>
       <div id="raceWait" hidden>
@@ -7948,6 +7950,29 @@
     }
   }
 
+  function registerRaceInLobby() {
+    ensureLobby();
+    if (!raceCode) return;
+    var e = { name: raceMyName(), code: raceCode, ch: selected, score: 0, state: "race", ts: Date.now(), players: racePlayers.length };
+    if (lobbyHost) {
+      lobbyEntries["race_" + raceCode] = e;
+      lobbyBroadcast();
+    } else {
+      lobbySend({ t: "register", name: e.name, code: e.code, ch: e.ch, score: 0, state: e.state });
+      if (!lobbyConn && lobbyPeer) scheduleLobbyRetry();
+    }
+  }
+  function unregisterRaceInLobby() {
+    if (lobbyHost) {
+      Object.keys(lobbyEntries).forEach(function (k) {
+        if (lobbyEntries[k] && lobbyEntries[k].state === "race" && lobbyEntries[k].code === raceCode) delete lobbyEntries[k];
+      });
+      lobbyBroadcast();
+    } else {
+      lobbySend({ t: "unregister" });
+    }
+  }
+
   function updateLiveInLobby() {
     if (!liveCode) return;
     var e = liveLobbyEntry();
@@ -8331,6 +8356,7 @@
   }
 
   function raceStopPeer() {
+    unregisterRaceInLobby();
     if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
     raceCountTimers.forEach(function (t) { clearTimeout(t); });
     raceCountTimers = [];
@@ -8493,6 +8519,7 @@
     peer.on("open", function () {
       opened = true;
       raceStatus.textContent = "Waiting for one more player...";
+      registerRaceInLobby();
     });
 
     peer.on("connection", function (conn) {
@@ -8561,6 +8588,7 @@
       raceSendTo(conn, { t: "welcome", id: conn.peer, target: RACE_TARGET, players: racePublicPlayers() });
       raceBroadcast({ t: "roster", players: racePublicPlayers() });
       raceRenderRoster();
+      registerRaceInLobby();
     }
     if (conn.open) welcome();
     else conn.on("open", welcome);
@@ -9644,6 +9672,71 @@
   joinRaceBtn.addEventListener("click", function () {
     raceJoin(raceCodeInput.value);
   });
+
+  var directRaceBtn = el("directRaceBtn");
+  var raceNearbyList = el("raceNearbyList");
+  function renderRaceNearby() {
+    if (!raceNearbyList) return;
+    var list = (lobbyHost ? lobbyDirectory() : lobbyList.slice()) || [];
+    list = list.filter(function (e) { return e && e.state === "race" && /^[A-Z0-9]{5,6}$/.test(e.code || ""); });
+    var now = Date.now();
+    list = list.filter(function (e) { return now - (e.ts || 0) < 120000; });
+    raceNearbyList.innerHTML = "";
+    if (!list.length) {
+      var empty = document.createElement("div");
+      empty.className = "live-empty";
+      empty.textContent = lobbyReady ? "No nearby team battles found." : "Looking for nearby team battles...";
+      raceNearbyList.appendChild(empty);
+      return;
+    }
+    list.forEach(function (e) {
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "live-person";
+      var main = document.createElement("span");
+      main.className = "lp-main";
+      var name = document.createElement("b");
+      name.className = "lp-name";
+      name.textContent = (e.name || "Player") + "'s team battle";
+      var meta = document.createElement("span");
+      meta.className = "lp-meta";
+      meta.textContent = (e.players || 1) + " player(s) · tap to join";
+      main.appendChild(name);
+      main.appendChild(meta);
+      row.appendChild(main);
+      var tag = document.createElement("span");
+      tag.className = "lp-watch";
+      tag.textContent = "JOIN";
+      row.appendChild(tag);
+      row.addEventListener("click", function () {
+        raceJoin(e.code);
+      });
+      raceNearbyList.appendChild(row);
+    });
+  }
+  if (directRaceBtn) {
+    directRaceBtn.addEventListener("click", function () {
+      ensureLobby();
+      if (!lobbyReady && !lobbyHost) {
+        requestLobbyList();
+      }
+      // refresh list
+      setTimeout(function () {
+        var list = (lobbyHost ? lobbyDirectory() : lobbyList.slice()) || [];
+        list = list.filter(function (e) { return e && e.state === "race" && /^[A-Z0-9]{5,6}$/.test(e.code || ""); });
+        if (list.length) {
+          raceJoin(list[0].code);
+        } else {
+          // no available room: host one so others can join
+          raceHostStart();
+        }
+      }, 1200);
+    });
+  }
+  // refresh nearby list periodically while modal open
+  setInterval(function () {
+    if (raceModal && !raceModal.hidden && raceLobby && !raceLobby.hidden) renderRaceNearby();
+  }, 2000);
   raceCodeInput.addEventListener("keydown", function (e) {
     if (e.key === "Enter") joinRaceBtn.click();
   });
