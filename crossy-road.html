@@ -4198,6 +4198,24 @@
       freeBoxAt(Math.cos(ba) * bd, Math.sin(ba) * bd);
     }
 
+    // bonus island / viewpoint (raised platform with coin reward)
+    (function () {
+      var ix = 0, iz = 118;
+      var plat = new THREE.Mesh(new THREE.CylinderGeometry(9, 10, 1.4, 24), new THREE.MeshStandardMaterial({ color: 0x8ed14f, roughness: 0.9 }));
+      plat.position.set(ix, 0.7, iz);
+      plat.receiveShadow = true; plat.castShadow = true;
+      freeWorld.add(plat);
+      var rim2 = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.3, 8, 32), new THREE.MeshStandardMaterial({ color: 0xc9a6ff, emissive: 0x6a3fa0, emissiveIntensity: 0.4 }));
+      rim2.rotation.x = Math.PI / 2; rim2.position.set(ix, 1.5, iz);
+      freeWorld.add(rim2);
+      for (var ci = 0; ci < 8; ci++) {
+        var ca2 = (ci / 8) * Math.PI * 2;
+        freeCoinAt(ix + Math.cos(ca2) * 5, iz + Math.sin(ca2) * 5);
+      }
+      freeCoinAt(ix, iz);
+      freeObstacles.push({ x: ix, z: iz, r: 9.5, kind: "island" });
+    })();
+
     loadFreeSigns();
 
     playerGroup.visible = true;
