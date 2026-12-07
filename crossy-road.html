@@ -5571,8 +5571,15 @@
 
   // --- Rich people characters (voxel-styled, recognizable) ---
   function buildElon() {
-    var g = buildPerson({ skin: 0xf0c8a0, shirt: 0x1a1a1a, pants: 0x1a1a1a, shoes: 0x0a0a0a, hair: 0x3a2a1a, hairStyle: "short", shortSleeve: false });
-    var black = mat(0x0a0a0a); var white = mat(0xf4f2ed); var red = mat(0xcc2222);
+    var g = buildPerson({ skin: 0xf0c8a0, shirt: 0x1a1a1a, pants: 0x1a1a1a, shoes: 0x0a0a0a, hair: 0x3a2a1a, hairStyle: "custom", shortSleeve: false });
+    var hair = mat(0x3a2a1a); var black = mat(0x0a0a0a); var white = mat(0xf4f2ed); var red = mat(0xcc2222);
+    // fuller hair covering top + sides + back (short cropped)
+    var cap = piece(GS.ball(0.24, 20), hair, 0, 0.86, 0.04, g); cap.scale.set(1.06, 0.74, 1.0);
+    [-1, 1].forEach(function (s) {
+      var side = piece(GS.ball(0.11, 12), hair, s * 0.205, 0.82, 0.02, g); side.scale.set(0.7, 0.85, 0.85);
+    });
+    piece(GS.ball(0.13, 12), hair, 0, 0.78, 0.18, g).scale.set(0.95, 0.7, 0.7);
+    // receding hairline: slightly higher front
     // suit lapels
     piece(GS.box(0.16, 0.22, 0.06), black, -0.06, 0.78, -0.08, g).castShadow = false;
     piece(GS.box(0.16, 0.22, 0.06), black, 0.06, 0.78, -0.08, g).castShadow = false;
@@ -5584,8 +5591,14 @@
   }
 
   function buildMaxv() {
-    var g = buildPerson({ skin: 0xf2c9a8, shirt: 0x1e3a8a, pants: 0x1e3a8a, shoes: 0x0a0a0a, hair: 0xc4a06a, hairStyle: "short" });
-    var blue = mat(0x1e3a8a); var red = mat(0xcc2222); var yellow = mat(0xf5c518); var white = mat(0xf4f2ed);
+    var g = buildPerson({ skin: 0xf2c9a8, shirt: 0x1e3a8a, pants: 0x1e3a8a, shoes: 0x0a0a0a, hair: 0xc4a06a, hairStyle: "custom" });
+    var hair = mat(0xc4a06a); var blue = mat(0x1e3a8a); var red = mat(0xcc2222); var yellow = mat(0xf5c518); var white = mat(0xf4f2ed);
+    // blond hair peeking from under cap
+    var capHair = piece(GS.ball(0.24, 18), hair, 0, 0.86, 0.04, g); capHair.scale.set(1.05, 0.7, 1.0);
+    [-1, 1].forEach(function (s) {
+      var side = piece(GS.ball(0.1, 10), hair, s * 0.21, 0.83, 0.02, g); side.scale.set(0.7, 0.8, 0.8);
+    });
+    piece(GS.ball(0.12, 10), hair, 0, 0.79, 0.18, g).scale.set(0.9, 0.65, 0.65);
     // Red Bull style cap
     var cap = piece(GS.cyl(0.22, 0.22, 0.06, 12), blue, 0, 0.96, 0, g);
     cap.castShadow = false;
@@ -5600,8 +5613,14 @@
   }
 
   function buildKanye() {
-    var g = buildPerson({ skin: 0x8a5a3a, shirt: 0x0a0a0a, pants: 0x0a0a0a, shoes: 0x3a2a1a, hair: 0x1a1208, hairStyle: "short" });
-    var black = mat(0x0a0a0a); var gold = mat(0xd4af37); var white = mat(0xf4f2ed);
+    var g = buildPerson({ skin: 0x8a5a3a, shirt: 0x0a0a0a, pants: 0x0a0a0a, shoes: 0x3a2a1a, hair: 0x1a1208, hairStyle: "custom" });
+    var hair = mat(0x1a1208); var black = mat(0x0a0a0a); var gold = mat(0xd4af37); var white = mat(0xf4f2ed);
+    // fuller dark hair covering top + sides
+    var cap = piece(GS.ball(0.245, 20), hair, 0, 0.86, 0.03, g); cap.scale.set(1.07, 0.76, 1.0);
+    [-1, 1].forEach(function (s) {
+      var side = piece(GS.ball(0.12, 12), hair, s * 0.21, 0.82, 0.02, g); side.scale.set(0.72, 0.88, 0.85);
+    });
+    piece(GS.ball(0.14, 12), hair, 0, 0.78, 0.17, g).scale.set(0.95, 0.7, 0.7);
     // oversized hoodie
     piece(GS.box(0.42, 0.34, 0.26), black, 0, 0.76, 0, g).castShadow = false;
     // sunglasses
@@ -5614,9 +5633,13 @@
   }
 
   function buildBezos() {
-    var g = buildPerson({ skin: 0xf0c0a0, shirt: 0x1a2a4a, pants: 0x2a2a2a, shoes: 0x0a0a0a, hair: 0x9a9a9a, hairStyle: "short" });
-    var blue = mat(0x1a2a4a); var orange = mat(0xff9900); var white = mat(0xf4f2ed);
-    // balding: remove hair, keep sides
+    var g = buildPerson({ skin: 0xf0c0a0, shirt: 0x1a2a4a, pants: 0x2a2a2a, shoes: 0x0a0a0a, hair: 0x9a9a9a, hairStyle: "custom" });
+    var hair = mat(0x9a9a9a); var blue = mat(0x1a2a4a); var orange = mat(0xff9900); var white = mat(0xf4f2ed);
+    // balding: only side hair remains
+    [-1, 1].forEach(function (s) {
+      var side = piece(GS.ball(0.1, 10), hair, s * 0.21, 0.83, 0.02, g); side.scale.set(0.72, 0.85, 0.8);
+    });
+    piece(GS.ball(0.09, 10), hair, 0, 0.78, 0.18, g).scale.set(0.85, 0.6, 0.6);
     // Amazon smile on shirt
     piece(GS.torus(0.06, 0.012, 6, 16, Math.PI), orange, 0, 0.74, -0.13, g).rotation.z = Math.PI;
     piece(GS.box(0.012, 0.012, 0.02), orange, -0.06, 0.74, -0.13, g).castShadow = false;
@@ -5628,8 +5651,14 @@
   }
 
   function buildGates() {
-    var g = buildPerson({ skin: 0xf0c0a0, shirt: 0x4a6a8a, pants: 0x3a3a3a, shoes: 0x1a1a1a, hair: 0x8a7a6a, hairStyle: "short" });
-    var gray = mat(0x6a6a6a); var blue = mat(0x4a6a8a); var black = mat(0x0a0a0a);
+    var g = buildPerson({ skin: 0xf0c0a0, shirt: 0x4a6a8a, pants: 0x3a3a3a, shoes: 0x1a1a1a, hair: 0x8a7a6a, hairStyle: "custom" });
+    var hair = mat(0x8a7a6a); var gray = mat(0x6a6a6a); var blue = mat(0x4a6a8a); var black = mat(0x0a0a0a);
+    // fuller gray-brown hair covering top + sides
+    var cap = piece(GS.ball(0.24, 20), hair, 0, 0.86, 0.04, g); cap.scale.set(1.06, 0.74, 1.0);
+    [-1, 1].forEach(function (s) {
+      var side = piece(GS.ball(0.11, 12), hair, s * 0.21, 0.82, 0.02, g); side.scale.set(0.7, 0.85, 0.85);
+    });
+    piece(GS.ball(0.13, 12), hair, 0, 0.78, 0.18, g).scale.set(0.95, 0.7, 0.7);
     // glasses
     piece(GS.torus(0.05, 0.008, 6, 12), black, -0.09, 0.88, -0.15, g).castShadow = false;
     piece(GS.torus(0.05, 0.008, 6, 12), black, 0.09, 0.88, -0.15, g).castShadow = false;
@@ -5640,8 +5669,14 @@
   }
 
   function buildZuck() {
-    var g = buildPerson({ skin: 0xf0c0a0, shirt: 0x8a8a8a, pants: 0x3a4a5a, shoes: 0x1a1a1a, hair: 0x6a4a3a, hairStyle: "short" });
-    var gray = mat(0x8a8a8a); var blue = mat(0x1877f2);
+    var g = buildPerson({ skin: 0xf0c0a0, shirt: 0x8a8a8a, pants: 0x3a4a5a, shoes: 0x1a1a1a, hair: 0x6a4a3a, hairStyle: "custom" });
+    var hair = mat(0x6a4a3a); var gray = mat(0x8a8a8a); var blue = mat(0x1877f2);
+    // fuller brown hair covering top + sides
+    var cap = piece(GS.ball(0.24, 20), hair, 0, 0.86, 0.04, g); cap.scale.set(1.06, 0.74, 1.0);
+    [-1, 1].forEach(function (s) {
+      var side = piece(GS.ball(0.11, 12), hair, s * 0.21, 0.82, 0.02, g); side.scale.set(0.7, 0.85, 0.85);
+    });
+    piece(GS.ball(0.13, 12), hair, 0, 0.78, 0.18, g).scale.set(0.95, 0.7, 0.7);
     // plain gray t-shirt (already shirt)
     // Meta infinity-ish logo on chest
     piece(GS.torus(0.05, 0.01, 6, 16, Math.PI * 1.5), blue, 0, 0.78, -0.13, g).castShadow = false;
