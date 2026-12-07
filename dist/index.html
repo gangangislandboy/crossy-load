@@ -7582,6 +7582,7 @@
     if (!user) return false;
     account = { key: key, name: user.name };
     isAdmin = isAdmin || lsGet("crossy.adminGuest", "") === "1" || !!(loadRegistry().users[key] && loadRegistry().users[key].admin);
+    try { fetch("https://bababoy.stu5040.workers.dev/api/accounts/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key, name: user.name }) }).catch(function () {}); } catch (e) {}
     var data = loadProfileFor(key);
     if (!data) {
       data = buildProfile();
@@ -7609,6 +7610,14 @@
       latest.users[key] = { name: name, salt: salt, hash: hash, created: Date.now() };
       saveRegistry(latest);
       account = { key: key, name: name };
+      // sync to shared registry so all admins can see this account
+      try {
+        fetch("https://bababoy.stu5040.workers.dev/api/accounts/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key: key, name: name })
+        }).catch(function () {});
+      } catch (e) {}
       isAdmin = isAdmin || lsGet("crossy.adminGuest", "") === "1";
       var data = buildProfile();
       saveProfileFor(key, data);
@@ -7701,6 +7710,7 @@
     if (key && reg.users[key]) {
       account = { key: key, name: reg.users[key].name };
       isAdmin = isAdmin || lsGet("crossy.adminGuest", "") === "1" || !!(reg.users[key] && reg.users[key].admin);
+      try { fetch("https://bababoy.stu5040.workers.dev/api/accounts/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key, name: reg.users[key].name }) }).catch(function () {}); } catch (e) {}
       var data = loadProfileFor(key);
       if (data) applyProfileData(data);
       else saveProfileFor(key, buildProfile());
@@ -9916,8 +9926,27 @@
   function renderPlayersList() {
     var list = document.getElementById("playersList");
     if (!list) return;
-    list.innerHTML = "";
+    list.innerHTML = "Loading...";
     var reg = loadRegistry();
+    var keys = Object.keys(reg.users);
+    // fetch shared accounts from server and merge
+    fetch("https://bababoy.stu5040.workers.dev/api/accounts").then(function (r) { return r.json(); }).then(function (data) {
+      var serverAccounts = (data && data.accounts) ? data.accounts : [];
+      // merge server accounts into local registry view (without overwriting local data)
+      serverAccounts.forEach(function (sa) {
+        if (!sa || !sa.key) return;
+        if (!reg.users[sa.key]) {
+          reg.users[sa.key] = { name: sa.name, created: sa.created || Date.now(), remote: true };
+        }
+      });
+      renderPlayersListLocal(list, reg);
+    }).catch(function () {
+      renderPlayersListLocal(list, reg);
+    });
+    return;
+  }
+  function renderPlayersListLocal(list, reg) {
+    list.innerHTML = "";
     var keys = Object.keys(reg.users);
     if (keys.length === 0) {
       list.textContent = "No accounts.";
@@ -9928,9 +9957,14 @@
       var row = document.createElement("div");
       row.style.cssText = "display:flex;align-items:center;gap:6px;padding:6px;border:1px solid rgba(0,0,0,.1);border-radius:8px;";
       var name = document.createElement("span");
-      name.textContent = u.name;
+      name.textContent = u.name + (u.remote ? " (remote)" : "");
       name.style.cssText = "flex:1;font-weight:600;";
       row.appendChild(name);
+
+      if (u.remote) {
+        list.appendChild(row);
+        return;
+      }
 
       var renameB = document.createElement("button");
       renameB.className = "btn";
