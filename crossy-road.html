@@ -1125,6 +1125,13 @@
 
   .gacha-modal { z-index: 52; }
 
+  .unlock-modal { z-index: 53; }
+  .unlock-panel { width: min(420px, 100%); }
+  .unlock-body { padding: 8px 22px 22px; text-align: center; }
+  .unlock-body canvas { width: 100%; max-width: 360px; height: auto; border-radius: 12px; background: linear-gradient(180deg, #f0f6ff, #ffffff); }
+  .unlock-name { margin-top: 8px; font-size: 20px; font-weight: 800; color: #2b3a2b; }
+  .unlock-note { margin-top: 4px; font-size: 12px; color: #7a8a7a; }
+
   .gacha-panel { width: min(420px, 100%); }
 
   .gacha-body { padding: 4px 22px 22px; }
@@ -2222,6 +2229,20 @@
     <div class="panel-foot">
       <div class="panel-coins"><span class="coin-dot"></span><b id="panelCoins">0</b></div>
       <button class="btn btn-primary sm" id="charsPlay" type="button">Play</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal unlock-modal" id="unlockModal" hidden>
+  <div class="panel unlock-panel">
+    <div class="panel-head">
+      <h2 id="unlockTitle">New Character!</h2>
+      <button class="close" id="closeUnlock" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="unlock-body">
+      <canvas id="unlockCanvas" width="360" height="360"></canvas>
+      <div class="unlock-name" id="unlockName"></div>
+      <p class="unlock-note">Tap to close</p>
     </div>
   </div>
 </div>
@@ -6164,7 +6185,7 @@
     if (isNew) {
       unlocked.add("ireya");
       spawnBurst(secretNpc.position.x, 0.8, secretNpc.position.z, [0xe7c7ff, 0xffdf8a, 0xffffff], 18, 2.4, 0.07);
-      toast("이이레의 스킨을 얻었습니다!");
+      showCharacterUnlock("ireya");
     }
     selected = ch.id;
     persist();
@@ -6376,6 +6397,64 @@
     spawnBurst(wp.x, wp.y, wp.z, [0xffd23f, 0xfff0a8, 0xffb300], 9, 2.2, 0.06);
   }
 
+  var unlockRenderer = null;
+  var unlockScene = null;
+  var unlockCamera = null;
+  var unlockAnimId = null;
+  var unlockModel = null;
+
+  function closeUnlock() {
+    var m = el("unlockModal");
+    if (m) m.hidden = true;
+    if (unlockAnimId) { cancelAnimationFrame(unlockAnimId); unlockAnimId = null; }
+  }
+
+  function showCharacterUnlock(id) {
+    var ch = characterById(id);
+    var modal = el("unlockModal");
+    var nameEl = el("unlockName");
+    var titleEl = el("unlockTitle");
+    var canvas = el("unlockCanvas");
+    if (nameEl) nameEl.textContent = ch.name;
+    if (titleEl) titleEl.textContent = "New Character Unlocked!";
+    if (modal) modal.hidden = false;
+
+    if (!unlockRenderer && canvas) {
+      unlockRenderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+      unlockScene = new THREE.Scene();
+      unlockCamera = new THREE.PerspectiveCamera(35, canvas.width / canvas.height, 0.1, 100);
+      unlockCamera.position.set(0, 1.3, 3.4);
+      unlockCamera.lookAt(0, 0.85, 0);
+      var amb = new THREE.AmbientLight(0xffffff, 0.65);
+      unlockScene.add(amb);
+      var dir = new THREE.DirectionalLight(0xffffff, 1.0);
+      dir.position.set(2, 3, 2);
+      unlockScene.add(dir);
+      var rim = new THREE.DirectionalLight(0x8fd8ff, 0.5);
+      rim.position.set(-2, 1.5, -2);
+      unlockScene.add(rim);
+    }
+    if (unlockRenderer && canvas) {
+      unlockRenderer.setSize(canvas.width, canvas.height, false);
+    }
+    if (unlockModel && unlockScene) { unlockScene.remove(unlockModel); unlockModel = null; }
+    if (unlockScene) {
+      var model = buildCharacter(id);
+      model.position.set(0, 0, 0);
+      unlockScene.add(model);
+      unlockModel = model;
+    }
+    if (unlockAnimId) cancelAnimationFrame(unlockAnimId);
+    var t0 = performance.now();
+    function loop() {
+      unlockAnimId = requestAnimationFrame(loop);
+      var t = (performance.now() - t0) / 1000;
+      if (unlockModel) unlockModel.rotation.y = t * 1.1;
+      if (unlockRenderer && unlockScene && unlockCamera) unlockRenderer.render(unlockScene, unlockCamera);
+    }
+    loop();
+  }
+
   function unlockRichCharacter() {
     var rich = ["elon", "maxv", "kanye", "bezos", "gates", "zuck"];
     var locked = rich.filter(function (id) { return !unlocked.has(id); });
@@ -6391,7 +6470,7 @@
     var ch = characterById(id);
     unlocked.add(id);
     persist();
-    toast("Supercar! Unlocked " + ch.name + "!");
+    showCharacterUnlock(id);
     spawnBurst(player.x, 0.6, player.z, [0xffd700, 0xfff0a8, 0xffb300], 14, 2.6, 0.07);
   }
 
@@ -6550,7 +6629,7 @@
       if (carDeathCount >= 100 && !unlocked.has("toast")) {
         unlocked.add("toast");
         persist();
-        toast("이제 노릇노릇하게 구워졌습니다!");
+        showCharacterUnlock("toast");
       }
     }
     player.alive = false;
@@ -6569,7 +6648,7 @@
       if (rrow && rrow.rainbow && !unlocked.has(currentSkin + "_rainbow")) {
         unlocked.add(currentSkin + "_rainbow");
         persist();
-        toast("Rainbow skin unlocked: " + currentSkin + " (Rainbow)");
+        showCharacterUnlock(currentSkin + "_rainbow");
       }
       spawnRipple(wx, wz);
       spawnBurst(wx, 0.2, wz, [0x8fd8ff, 0xe8f8ff, 0x5fb8e8], 10, 2.2, 0.07);
@@ -9657,6 +9736,10 @@
 
   raceBtn.addEventListener("click", openRace);
   closeRace.addEventListener("click", closeRaceModal);
+  var closeUnlockBtn = el("closeUnlock");
+  if (closeUnlockBtn) closeUnlockBtn.addEventListener("click", closeUnlock);
+  var unlockModalEl = el("unlockModal");
+  if (unlockModalEl) unlockModalEl.addEventListener("click", function (e) { if (e.target === unlockModalEl) closeUnlock(); });
   raceModal.addEventListener("click", function (e) {
     if (e.target === raceModal) closeRaceModal();
   });
@@ -9937,6 +10020,7 @@
       persist();
     }
     toast("Granted " + skinId + " to " + reg.users[key].name);
+    if (account && account.key === key) showCharacterUnlock(skinId);
     closeSkinPicker();
   }
 
