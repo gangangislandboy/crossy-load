@@ -2657,6 +2657,7 @@
   var best = guestData.best;
   var coins = guestData.coins;
   var selected = guestData.selected;
+  var currentSkin = selected;
   var unlocked = new Set();
   var rainbowThumbMap = {};
   var carDeathCount = parseInt(lsGet("crossy.carDeaths", "0"), 10) || 0;
@@ -5939,6 +5940,7 @@
   scene.add(blobShadow);
 
   function setCharacterModel(id) {
+    currentSkin = id;
     if (playerModel) playerGroup.remove(playerModel);
     playerModel = buildCharacter(id);
     playerGroup.add(playerModel);
@@ -6464,10 +6466,10 @@
 
     if (kind === "water") {
       var rrow = rows.get(player.row);
-      if (rrow && rrow.rainbow && !unlocked.has(selected + "_rainbow")) {
-        unlocked.add(selected + "_rainbow");
+      if (rrow && rrow.rainbow && !unlocked.has(currentSkin + "_rainbow")) {
+        unlocked.add(currentSkin + "_rainbow");
         persist();
-        toast("Rainbow skin unlocked!");
+        toast("Rainbow skin unlocked: " + currentSkin + " (Rainbow)");
       }
       spawnRipple(wx, wz);
       spawnBurst(wx, 0.2, wz, [0x8fd8ff, 0xe8f8ff, 0x5fb8e8], 10, 2.2, 0.07);
@@ -7169,6 +7171,7 @@
     }
 
     selected = id;
+    currentSkin = id;
     persist();
     setCharacterModel(id);
     updateHud();
@@ -7320,7 +7323,13 @@
     dot.className = "dot";
     accountChip.appendChild(dot);
     accountChip.appendChild(document.createTextNode(account ? account.name : "Sign in"));
-    accountChip.title = account ? "Account: " + account.name : "Sign in or create an account";
+    if (account && isAdmin) {
+      var adm = document.createElement("span");
+      adm.textContent = " Admin";
+      adm.style.cssText = "color:#ff6ec7;font-weight:700;margin-left:4px;";
+      accountChip.appendChild(adm);
+    }
+    accountChip.title = account ? "Account: " + account.name + (isAdmin ? " (Admin)" : "") : "Sign in or create an account";
   }
 
   function renderRecords() {
@@ -9726,6 +9735,7 @@
       e.preventDefault();
       if (isAdmin) openAdmin();
       else toast("Admin only");
+      updateAccountChip();
     }
   });
 
@@ -9742,6 +9752,7 @@
           isAdmin = true;
           lsSet("crossy.adminGuest", "1");
           if (account) { var reg = loadRegistry(); if (reg.users[account.key]) { reg.users[account.key].admin = true; saveRegistry(reg); } }
+          updateAccountChip();
         }
         openAdmin();
       }
