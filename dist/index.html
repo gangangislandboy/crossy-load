@@ -2407,6 +2407,7 @@
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
       <button class="btn btn-primary" id="adminSpawnCar" type="button">Spawn Supercar</button>
       <button class="btn btn-primary" id="adminSpawnCoins" type="button">Spawn 10 Coins</button>
+      <button class="btn btn-primary" id="adminSpawnRainbow" type="button">Spawn Rainbow River</button>
       <button class="btn btn-primary" id="adminUnlockAll" type="button">Unlock All Characters</button>
       <hr style="border:none;border-top:1px solid rgba(0,0,0,.1);margin:6px 0;">
       <input id="adminBanName" type="text" placeholder="Account name to ban" style="padding:8px;border-radius:8px;border:1px solid #ccc;" />
@@ -2637,6 +2638,7 @@
   var coins = guestData.coins;
   var selected = guestData.selected;
   var unlocked = new Set();
+  var rainbowThumbMap = {};
   var carDeathCount = parseInt(lsGet("crossy.carDeaths", "0"), 10) || 0;
   guestData.unlocked.forEach(function (id) { if (typeof id === "string") unlocked.add(id); });
   if (!unlocked.has("chicken")) unlocked.add("chicken");
@@ -3412,6 +3414,28 @@
   var roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.95 });
   var railMat = new THREE.MeshStandardMaterial({ map: railTex, roughness: 0.95 });
   var waterMat = new THREE.MeshStandardMaterial({ map: waterTex, roughness: 0.35, metalness: 0.05 });
+  var rainbowWaterTex = makeTexture(128, 64, function (g, w, h) {
+    var grd = g.createLinearGradient(0, 0, w, 0);
+    grd.addColorStop(0, "#ff5555");
+    grd.addColorStop(0.17, "#ffaa00");
+    grd.addColorStop(0.33, "#ffff55");
+    grd.addColorStop(0.5, "#55ff55");
+    grd.addColorStop(0.67, "#55aaff");
+    grd.addColorStop(0.83, "#aa55ff");
+    grd.addColorStop(1, "#ff55aa");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(255,255,255,0.3)";
+    g.lineWidth = 2;
+    for (var i = 0; i < 5; i++) {
+      var y = 6 + i * 12;
+      g.beginPath();
+      g.moveTo(-4, y);
+      g.bezierCurveTo(30, y - 4, 74, y + 4, 132, y - 1);
+      g.stroke();
+    }
+  }, 10.6, 1);
+  var rainbowWaterMat = new THREE.MeshStandardMaterial({ map: rainbowWaterTex, roughness: 0.35, metalness: 0.05 });
   var steelMat = new THREE.MeshStandardMaterial({ color: 0xa9b2bd, metalness: 0.65, roughness: 0.3 });
   var woodMat = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.9 });
   var coinMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: 0.6, roughness: 0.28, emissive: 0xffa000, emissiveIntensity: 0.55 });
@@ -3446,6 +3470,7 @@
     if (r < 0.40) return "grass";
     if (r < 0.72) return "road";
     if (r < 0.87) return "water";
+    if (r < 0.90) return "rainbowwater";
     if (r < 0.96) return "rail";
     return "grass";
   }
@@ -3493,6 +3518,7 @@
       if (type === "grass") buildGrass(row);
       else if (type === "road") buildRoad(row);
       else if (type === "water") buildWater(row);
+      else if (type === "rainbowwater") { row.rainbow = true; buildWater(row); }
       else buildRail(row);
 
       return row;
@@ -3648,7 +3674,7 @@
   }
 
   function buildWater(row) {
-    var base = piece(GS.box(ROW_W, 0.5, 1), waterMat, 0, -0.53, 0, row.group);
+    var base = piece(GS.box(ROW_W, 0.5, 1), row.rainbow ? rainbowWaterMat : waterMat, 0, -0.53, 0, row.group);
     base.castShadow = false;
 
     // A few still lily pads give the river a safe rest stop between logs.
@@ -5795,7 +5821,32 @@
     return g;
   }
 
+  function applyRainbow(group) {
+    var meshes = [];
+    group.traverse(function (o) { if (o && o.isMesh && o.material) meshes.push(o); });
+    meshes.forEach(function (m, i) {
+      var t = meshes.length > 1 ? i / (meshes.length - 1) : 0;
+      var mats = Array.isArray(m.material) ? m.material : [m.material];
+      var newMats = mats.map(function (mat0) {
+        if (!mat0 || !mat0.color || typeof mat0.clone !== "function") return mat0;
+        var nm = mat0.clone();
+        var c = new THREE.Color();
+        c.setHSL(t, 0.9, 0.6);
+        nm.color = c;
+        if (nm.emissive) nm.emissive = c.clone().multiplyScalar(0.25);
+        return nm;
+      });
+      m.material = Array.isArray(m.material) ? newMats : newMats[0];
+    });
+    return group;
+  }
+
   function buildCharacter(id) {
+    if (typeof id === "string" && id.indexOf("_rainbow") === id.length - 8) {
+      var base = buildCharacter(id.slice(0, -8));
+      applyRainbow(base);
+      return base;
+    }
     switch (id) {
       case "penguin": return buildPenguin();
       case "cat": return buildCat();
@@ -5841,8 +5892,14 @@
   }
 
   function characterById(id) {
-    for (var i = 0; i < CHARACTERS.length; i++) {
-      if (CHARACTERS[i].id === id) return CHARACTERS[i];
+    var list = allCharacters();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    // rainbow fallback
+    if (typeof id === "string" && id.indexOf("_rainbow") === id.length - 8) {
+      var base = characterById(id.slice(0, -8));
+      return { id: id, name: base.name + " (Rainbow)", cost: 0, gacha: false, secret: false, rainbow: true, base: base.id, thumb: rainbowThumbMap[base.id] || "" };
     }
     return CHARACTERS[0];
   }
@@ -6022,6 +6079,16 @@
       pr.render(thumbScene, pc);
       try { ch.thumb = pr.domElement.toDataURL("image/png"); } catch (e) { ch.thumb = ""; }
       thumbScene.remove(model);
+
+      // rainbow variant thumb
+      try {
+        var rmodel = buildCharacter(ch.id + "_rainbow");
+        rmodel.rotation.y = Math.PI;
+        thumbScene.add(rmodel);
+        pr.render(thumbScene, pc);
+        rainbowThumbMap[ch.id] = pr.domElement.toDataURL("image/png");
+        thumbScene.remove(rmodel);
+      } catch (e) { rainbowThumbMap[ch.id] = ""; }
     });
 
     pr.dispose();
@@ -6122,7 +6189,7 @@
       row = rows.get(player.row);
     }
 
-    if (row && row.type === "water") {
+    if (row && (row.type === "water" || row.type === "rainbowwater")) {
       var found = null;
       for (var i = 0; i < row.logs.length; i++) {
         var log = row.logs[i];
@@ -6374,6 +6441,12 @@
     var wz = player.z;
 
     if (kind === "water") {
+      var rrow = rows.get(player.row);
+      if (rrow && rrow.rainbow && !unlocked.has(selected + "_rainbow")) {
+        unlocked.add(selected + "_rainbow");
+        persist();
+        toast("Rainbow skin unlocked!");
+      }
       spawnRipple(wx, wz);
       spawnBurst(wx, 0.2, wz, [0x8fd8ff, 0xe8f8ff, 0x5fb8e8], 10, 2.2, 0.07);
     } else {
@@ -6968,7 +7041,7 @@
     if (menuBestEl) menuBestEl.textContent = best;
     if (menuCoinsEl) menuCoinsEl.textContent = coins;
     if (charCountBadge) {
-      charCountBadge.textContent = CHARACTERS.filter(function (ch) {
+      charCountBadge.textContent = allCharacters().filter(function (ch) {
         return !ch.secret || unlocked.has(ch.id);
       }).length;
     }
@@ -6984,8 +7057,22 @@
     if (ch && ch.thumb) charBtnImg.src = ch.thumb;
   }
 
+  function rainbowCharEntries() {
+    var entries = [];
+    unlocked.forEach(function (id) {
+      if (typeof id === "string" && id.indexOf("_rainbow") === id.length - 8) {
+        var base = id.slice(0, -8);
+        var ch = characterById(base);
+        entries.push({ id: id, name: ch.name + " (Rainbow)", cost: 0, gacha: false, secret: false, rainbow: true, base: base, thumb: (rainbowThumbMap && rainbowThumbMap[base]) || "" });
+      }
+    });
+    return entries;
+  }
+  function allCharacters() {
+    return CHARACTERS.concat(rainbowCharEntries());
+  }
   function gridCharacters() {
-    var list = CHARACTERS.filter(function (ch) {
+    var list = allCharacters().filter(function (ch) {
       return !ch.secret || unlocked.has(ch.id);
     });
     if (unlocked.has("ireya")) {
@@ -8142,6 +8229,28 @@
   function closeAdmin() {
     var m = document.getElementById("adminModal");
     if (m) m.hidden = true;
+  }
+  function adminSpawnRainbowRiver() {
+    if (typeof ensureRows === "function") ensureRows(player.row + 2);
+    var idx = player.row + 2;
+    var row = rows.get(idx);
+    if (!row) { toast("No row"); return; }
+    try { scene.remove(row.group); } catch (e) {}
+    row.type = "rainbowwater";
+    row.rainbow = true;
+    row.cars = [];
+    row.logs = [];
+    row.lilies = [];
+    row.train = null;
+    row.supercar = null;
+    row.lights = [];
+    row.blocked = new Set();
+    row.coin = null;
+    row.group = new THREE.Group();
+    row.group.position.z = -idx;
+    scene.add(row.group);
+    buildWater(row);
+    toast("Rainbow river spawned");
   }
 
   function raceRenderRoster() {
@@ -9415,6 +9524,10 @@
         if (!row.supercar) row.supercar = { x: scX, dir: 1, speed: 4, mesh: scMesh, collected: false };
         toast("Spawned supercar");
       }
+    });
+    var spawnRainbow = document.getElementById("adminSpawnRainbow");
+    if (spawnRainbow) spawnRainbow.addEventListener("click", function () {
+      adminSpawnRainbowRiver();
     });
     var spawnCoins = document.getElementById("adminSpawnCoins");
     if (spawnCoins) spawnCoins.addEventListener("click", function () {
