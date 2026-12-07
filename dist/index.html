@@ -4534,11 +4534,11 @@
 
     if (o.eyes !== false) {
       [-1, 1].forEach(function (s) {
-        var eye = piece(GS.ball(r, 14), white, s * spread, eyeY, eyeZ, g);
+        var eye = piece(GS.ball(r, 20), white, s * spread, eyeY, eyeZ, g);
         eye.scale.set(1.02, 1.16, 0.6);
         eye.castShadow = false;
 
-        var pupil = piece(GS.ball(r * 0.68, 12), mat(o.pupil || 0x23201f),
+        var pupil = piece(GS.ball(r * 0.68, 16), mat(o.pupil || 0x23201f),
           s * spread, eyeY - r * 0.03, eyeZ - r * 0.5, g);
         pupil.scale.set(1, 1.05, 0.8);
         pupil.castShadow = false;
@@ -4550,6 +4550,23 @@
         var glint2 = piece(GS.ball(r * 0.13, 6), white,
           s * spread + r * 0.24, eyeY - r * 0.2, eyeZ - r * 0.87, g);
         glint2.castShadow = false;
+      });
+    }
+
+    // small nose
+    if (o.nose) {
+      var nose = piece(GS.cone(0.022, 0.05, 8), mat(o.noseColor || 0xf0c0a0), 0, eyeY - r * 0.3, eyeZ - r * 1.5, g);
+      nose.rotation.x = Math.PI / 2;
+      nose.castShadow = false;
+    }
+
+    // eyebrows for a more expressive face
+    if (o.eyebrows) {
+      [-1, 1].forEach(function (s) {
+        var eb = piece(GS.box(spread * 0.7, 0.012, 0.02), mat(o.eyebrowColor || 0x3a2a24),
+          s * spread, eyeY + r * 1.35, eyeZ - r * 0.1, g);
+        eb.rotation.z = s * 0.18;
+        eb.castShadow = false;
       });
     }
 
@@ -5354,7 +5371,7 @@
     var hair = mat(o.hair || 0x4a3225);
 
     [-1, 1].forEach(function (s) {
-      piece(GS.cyl(0.048, 0.056, 0.22, 8), pants, s * 0.085, 0.2, 0, g);
+      piece(GS.cyl(0.048, 0.056, 0.22, 12), pants, s * 0.085, 0.2, 0, g);
       piece(GS.box(0.125, 0.075, 0.2), shoes, s * 0.085, 0.045, -0.015, g).castShadow = false;
     });
 
@@ -5363,27 +5380,28 @@
       var top = piece(GS.ball(0.155), shirt, 0, 0.57, 0, g);
       top.scale.set(1.05, 0.82, 0.92);
     } else {
-      var torso = piece(GS.ball(0.16), shirt, 0, 0.47, 0, g);
+      var torso = piece(GS.ball(0.16, 28), shirt, 0, 0.47, 0, g);
       torso.scale.set(1.02, 1.12, 0.88);
       if (o.shorts) piece(GS.box(0.27, 0.1, 0.19), pants, 0, 0.315, 0, g);
     }
 
     [-1, 1].forEach(function (s) {
-      var arm = piece(GS.cyl(0.042, 0.048, 0.23, 8), o.shortSleeve ? skin : shirt, s * 0.178, 0.48, 0, g);
+      var arm = piece(GS.cyl(0.042, 0.048, 0.23, 12), o.shortSleeve ? skin : shirt, s * 0.178, 0.48, 0, g);
       arm.rotation.z = s * 0.16;
-      piece(GS.ball(0.048, 8), skin, s * 0.198, 0.352, 0, g).castShadow = false;
+      piece(GS.ball(0.048, 12), skin, s * 0.198, 0.352, 0, g).castShadow = false;
     });
 
-    var head = piece(GS.ball(0.232, 24), skin, 0, 0.8, 0, g);
+    var head = piece(GS.ball(0.232, 32), skin, 0, 0.8, 0, g);
     head.scale.set(1, 1.02, 0.98);
 
     [-1, 1].forEach(function (s) {
-      piece(GS.ball(0.042, 8), skin, s * 0.214, 0.79, 0.01, g).castShadow = false;
+      piece(GS.ball(0.042, 12), skin, s * 0.214, 0.79, 0.01, g).castShadow = false;
     });
 
     addCuteFace(g, {
       y: 0.815, z: -0.2, spread: 0.085, r: 0.046, pupil: 0x2a2320,
-      blushY: 0.765, blushX: 0.15, openSmile: true, smileY: 0.742, smileZ: -0.222, smileR: 0.036
+      blushY: 0.765, blushX: 0.15, openSmile: true, smileY: 0.742, smileZ: -0.222, smileR: 0.036,
+      eyebrows: true, nose: true
     });
 
     if (o.hairStyle === "pony") {
