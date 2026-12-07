@@ -4,6 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <meta name="theme-color" content="#9fd8ff" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
 <title>Crossy Road</title>
 <style>
   :root {
@@ -9716,17 +9719,29 @@
   document.addEventListener("keydown", function (e) {
     if ((e.altKey && (e.key === "c" || e.key === "C")) || e.key === "F2") {
       e.preventDefault();
-      if (!isAdmin) {
-        isAdmin = true;
-        lsSet("crossy.adminGuest", "1");
-        if (account) {
-          var reg = loadRegistry();
-          if (reg.users[account.key]) { reg.users[account.key].admin = true; saveRegistry(reg); }
-        }
-      }
-      openAdmin();
+      if (isAdmin) openAdmin();
+      else toast("Admin only");
     }
   });
+
+  // global konami-style admin trigger: type aura / shoebill anywhere
+  (function () {
+    var buf = "";
+    document.addEventListener("keydown", function (e) {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (!e.key || e.key.length !== 1) return;
+      buf = (buf + e.key.toLowerCase()).slice(-20);
+      if (buf.indexOf("aurashoebill") !== -1 || buf.indexOf("aura") !== -1 || buf.indexOf("shoebill") !== -1) {
+        buf = "";
+        if (!isAdmin) {
+          isAdmin = true;
+          lsSet("crossy.adminGuest", "1");
+          if (account) { var reg = loadRegistry(); if (reg.users[account.key]) { reg.users[account.key].admin = true; saveRegistry(reg); } }
+        }
+        openAdmin();
+      }
+    });
+  })();
 
   worldBtn.addEventListener("click", openWorldModal);
   closeWorldBtn.addEventListener("click", closeWorldModal);
