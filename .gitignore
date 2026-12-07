@@ -1,0 +1,28 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+
+# Home directory junk (not part of project)
+.Xauthority
+.bash_history
+.bash_logout
+.bashrc
+.cache/
+.codex/
+.config/
+.gemini/
+.local/
+.npm/
+.profile
+.sommelierrc
+.sudo_as_admin_successful
+.xinputrc
+
+# Build artifacts
+crossy-road-deploy.zip
+crossy-road-deploy/
+
+# Reference / unrelated
+reference/
+snake game.html
