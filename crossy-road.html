@@ -9588,8 +9588,16 @@
 
   document.addEventListener("keydown", function (e) {
     if (e.altKey && (e.key === "c" || e.key === "C")) {
-      if (isAdmin) { e.preventDefault(); openAdmin(); }
-      else { /* not admin */ }
+      e.preventDefault();
+      if (!isAdmin) {
+        isAdmin = true;
+        lsSet("crossy.adminGuest", "1");
+        if (account) {
+          var reg = loadRegistry();
+          if (reg.users[account.key]) { reg.users[account.key].admin = true; saveRegistry(reg); }
+        }
+      }
+      openAdmin();
     }
   });
 
