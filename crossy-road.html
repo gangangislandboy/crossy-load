@@ -3462,6 +3462,7 @@
         logs: [],
         lilies: [],
         train: null,
+        supercar: null,
         lights: [],
         blocked: new Set(),
         coin: null
@@ -3612,6 +3613,16 @@
       car.position.set(x, 0, 0);
       row.group.add(car);
       row.cars.push({ x: x, len: len, dir: dir, speed: speed, mesh: car });
+    }
+
+    // 1% chance: a rare supercar appears on this road row
+    if (Math.random() < 0.01) {
+      var scDir = Math.random() < 0.5 ? 1 : -1;
+      var scMesh = buildSupercar();
+      var scX = -LANE_SPAN / 2 + Math.random() * LANE_SPAN;
+      scMesh.position.set(scX, 0, 0);
+      row.group.add(scMesh);
+      row.supercar = { x: scX, dir: scDir, speed: speed * 1.6, mesh: scMesh, collected: false };
     }
   }
 
@@ -3787,14 +3798,17 @@
     freeWorld = null;
     freeCoins = [];
     freeObstacles = [];
+    freePortals = [];
+    freeBoxes = [];
     freeSigns = [];
+    freeZone = "meadow";
     freeSignGroup = null;
   }
 
   var SIGNS_KEY = "crossy.signs.v1";
 
   function freeCellFree(x, z) {
-    if (x < -88 || x > 88 || z < -88 || z > 88) return false;
+    if (x < -160 || x > 160 || z < -160 || z > 160) return false;
     for (var i = 0; i < freeObstacles.length; i++) {
       var o = freeObstacles[i];
       if (Math.hypot(x - o.x, z - o.z) < o.r + 0.32) return false;
@@ -3833,6 +3847,8 @@
   }
 
   function finishFreeStep() {
+    var dx = freeStep.toX - freeStep.fromX;
+    var dz = freeStep.toZ - freeStep.fromZ;
     player.x = freeStep.toX;
     player.z = freeStep.toZ;
     player.hopH = 0;
@@ -3840,6 +3856,17 @@
     freeStep.t = 0;
     freeStep.gap = FREE_STEP_GAP;
     spawnBurst(player.x, 0.06, player.z, [0xeaf4dc, 0xffffff, 0xd7e8c2], 2, 0.45, 0.035);
+    // snow: slip forward one more step
+    if (freeZone === "snow") {
+      var nx = player.x + dx, nz = player.z + dz;
+      if (freeCellFree(nx, nz)) {
+        freeStep.gap = 0;
+        // queue a slide step after a tiny delay
+        setTimeout(function () {
+          if (freeMode && state === "free" && !freeStep.active && freeZone === "snow") beginFreeStep(dx, dz);
+        }, 40);
+      }
+    }
   }
 
   function signTexture(text) {
@@ -3918,8 +3945,8 @@
         return s && Number.isFinite(s.x) && Number.isFinite(s.z) && typeof s.text === "string";
       }).slice(-30).map(function (s) {
         return {
-          x: clamp(s.x, -88, 88),
-          z: clamp(s.z, -88, 88),
+                     x: clamp(s.x, -160, 160),
+           z: clamp(s.z, -160, 160),
           yaw: Number.isFinite(s.yaw) ? s.yaw : 0,
           text: s.text.trim().slice(0, 64)
         };
@@ -3952,6 +3979,37 @@
     freeCoins.push({ x: x, z: z, group: g, spin: Math.random() * Math.PI * 2, collected: false });
   }
 
+  function freePortalAt(x, z, tx, tz) {
+    var g = new THREE.Group();
+    g.position.set(x, 0, z);
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.18, 12, 32), mat(0x9c6bff, { emissive: 0x6a3cff, emissiveIntensity: 1.2 }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 1.0;
+    g.add(ring);
+    var glow = new THREE.Mesh(new THREE.CircleGeometry(1.0, 24), new THREE.MeshBasicMaterial({ color: 0xc9a6ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.05;
+    g.add(glow);
+    freeWorld.add(g);
+    freePortals.push({ x: x, z: z, tx: tx, tz: tz, group: g, ring: ring, spin: 0, cooldown: 0 });
+  }
+
+  function freeBoxAt(x, z) {
+    var g = new THREE.Group();
+    g.position.set(x, 0, z);
+    var box = new THREE.Mesh(GS.box(0.7, 0.7, 0.7), mat(0xb87333));
+    box.position.y = 0.35;
+    g.add(box);
+    var lid = new THREE.Mesh(GS.box(0.74, 0.12, 0.74), mat(0xd9934a));
+    lid.position.y = 0.72;
+    g.add(lid);
+    var q = new THREE.Mesh(GS.box(0.12, 0.74, 0.12), mat(0xffd23f));
+    q.position.y = 0.37;
+    g.add(q);
+    freeWorld.add(g);
+    freeBoxes.push({ x: x, z: z, group: g, opened: false });
+  }
+
   function freeDecorAt(x, z, kind) {
     var holder = new THREE.Group();
     holder.position.set(x, 0, z);
@@ -3977,7 +4035,7 @@
     freeTime = 0;
 
     var meadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(264, 264),
+      new THREE.PlaneGeometry(384, 384),
       new THREE.MeshStandardMaterial({ color: 0x8ed14f, roughness: 1 })
     );
     meadow.rotation.x = -Math.PI / 2;
@@ -4059,6 +4117,19 @@
       freeCoinAt(Math.cos(ca) * cd, Math.sin(ca) * cd);
     }
 
+    // warp portals at the four corners
+    freePortalAt(120, 120, -120, -120);
+    freePortalAt(-120, 120, 120, -120);
+    freePortalAt(120, -120, -120, 120);
+    freePortalAt(-120, -120, 120, 120);
+
+    // secret boxes scattered
+    for (var bx = 0; bx < 8; bx++) {
+      var ba = Math.random() * Math.PI * 2;
+      var bd = 30 + Math.random() * 100;
+      freeBoxAt(Math.cos(ba) * bd, Math.sin(ba) * bd);
+    }
+
     loadFreeSigns();
 
     playerGroup.visible = true;
@@ -4089,7 +4160,8 @@
       var ease = p * p * (3 - 2 * p);
       player.x = freeStep.fromX + (freeStep.toX - freeStep.fromX) * ease;
       player.z = freeStep.fromZ + (freeStep.toZ - freeStep.fromZ) * ease;
-      player.hopH = Math.sin(p * Math.PI) * 0.11;
+      var hopMul = (freeZone === "space") ? 2.4 : 1;
+      player.hopH = Math.sin(p * Math.PI) * 0.11 * hopMul;
       if (p >= 1) finishFreeStep();
     } else {
       if (freeStep.gap > 0) freeStep.gap = Math.max(0, freeStep.gap - dt);
@@ -4131,6 +4203,59 @@
         spawnBurst(coin.x, 0.6, coin.z, [0xffd23f, 0xfff0a8, 0xffb300], 9, 2.2, 0.06);
       }
     });
+
+    // portals
+    freePortals.forEach(function (pr) {
+      pr.spin += dt * 2.4;
+      pr.ring.rotation.z = pr.spin;
+      pr.group.position.y = Math.sin(freeTime * 2 + pr.x) * 0.06;
+      if (pr.cooldown > 0) { pr.cooldown -= dt; return; }
+      if (Math.hypot(player.x - pr.x, player.z - pr.z) < 1.3) {
+        pr.cooldown = 2.0;
+        player.x = pr.tx;
+        player.z = pr.tz;
+        playerGroup.position.set(player.x, 0, player.z);
+        toast("Warp! ");
+        spawnBurst(player.x, 0.6, player.z, [0xc9a6ff, 0xffffff, 0x9c6bff], 16, 2.4, 0.07);
+      }
+    });
+
+    // secret boxes
+    freeBoxes.forEach(function (bx) {
+      if (bx.opened) return;
+      bx.group.rotation.y += dt * 0.6;
+      if (Math.hypot(player.x - bx.x, player.z - bx.z) < 1.1) {
+        bx.opened = true;
+        bx.group.visible = false;
+        coins += 5;
+        runCoins += 5;
+        coinsEl.textContent = coins;
+        panelCoinsEl.textContent = coins;
+        persist();
+        updateMenuStats();
+        toast("Secret box! +5 coins");
+        spawnBurst(bx.x, 0.6, bx.z, [0xffd23f, 0xfff0a8, 0xb87333], 12, 2.2, 0.06);
+      }
+    });
+
+    // themed zones by distance/quadrant
+    var dist = Math.hypot(player.x, player.z);
+    var newZone = "meadow";
+    if (dist > 110) {
+      if (player.x >= 0 && player.z >= 0) newZone = "lava";
+      else if (player.x < 0 && player.z >= 0) newZone = "snow";
+      else if (player.x >= 0 && player.z < 0) newZone = "space";
+      else newZone = "desert";
+    } else if (dist > 50) {
+      newZone = "outskirts";
+    }
+    if (newZone !== freeZone) {
+      freeZone = newZone;
+      var fogColors = { meadow: 0xc3e7ff, outskirts: 0xd8e4c8, lava: 0xff8a65, snow: 0xeaf4ff, space: 0x0a0a2a, desert: 0xf5e6c8 };
+      scene.fog.color.setHex(fogColors[newZone] || 0xc3e7ff);
+      var names = { meadow: "Meadow", outskirts: "Outskirts", lava: "Lava Zone", snow: "Snowfield (slippery)", space: "Space (low gravity)", desert: "Desert" };
+      toast(names[newZone]);
+    }
   }
 
   // ---------------------------------------------------------------
@@ -4175,6 +4300,30 @@
         -dir * (len / 2 - 0.01), 0.44, 0, g).castShadow = false;
     }
 
+    return g;
+  }
+
+  function buildSupercar() {
+    var g = new THREE.Group();
+    var gold = mat(0xffd700, { metalness: 0.6, roughness: 0.25 });
+    var black = mat(0x1a1a1a);
+    var glass = mat(0x88ccff, { transparent: true, opacity: 0.55 });
+    // low sleek body
+    piece(GS.box(2.4, 0.28, 0.9, 0), gold, 0, 0.3, 0, g);
+    piece(GS.box(1.5, 0.22, 0.85, 0), gold, 0, 0.5, -0.05, g);
+    piece(GS.box(1.2, 0.18, 0.7, 0), glass, 0.1, 0.62, 0, g);
+    // wheels
+    for (var s = -1; s <= 1; s += 2) {
+      for (var a = -1; a <= 1; a += 2) {
+        var w = new THREE.Mesh(GS.cyl(0.16, 0.16, 0.12, 10), black);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(a * 0.9, 0.16, s * 0.38);
+        w.castShadow = true;
+        g.add(w);
+      }
+    }
+    // spoiler
+    piece(GS.box(0.12, 0.18, 0.85, 0), gold, -1.15, 0.52, 0, g);
     return g;
   }
 
@@ -4248,7 +4397,13 @@
     { id: "knight", name: "Knight", cost: 0, gacha: true, rarity: "epic" },
     { id: "pirate", name: "Pirate", cost: 0, gacha: true, rarity: "epic" },
     { id: "phoenix", name: "Phoenix", cost: 0, gacha: true, rarity: "legendary" },
-    { id: "ireya", name: "이이레", cost: 0, secret: true }
+    { id: "ireya", name: "이이레", cost: 0, secret: true },
+    { id: "elon", name: "Elon Musk", cost: 0, gacha: true, rarity: "legendary" },
+    { id: "maxv", name: "Max Verstappen", cost: 0, gacha: true, rarity: "legendary" },
+    { id: "kanye", name: "Kanye West", cost: 0, gacha: true, rarity: "legendary" },
+    { id: "bezos", name: "Jeff Bezos", cost: 0, gacha: true, rarity: "legendary" },
+    { id: "gates", name: "Bill Gates", cost: 0, gacha: true, rarity: "legendary" },
+    { id: "zuck", name: "Mark Zuckerberg", cost: 0, gacha: true, rarity: "legendary" }
   ];
 
   CHARACTERS.forEach(function (ch) {
@@ -5314,6 +5469,85 @@
     return g;
   }
 
+  // --- Rich people characters (voxel-styled, recognizable) ---
+  function buildElon() {
+    var g = buildPerson({ skin: 0xf0c8a0, shirt: 0x1a1a1a, pants: 0x1a1a1a, shoes: 0x0a0a0a, hair: 0x3a2a1a, hairStyle: "short", shortSleeve: false });
+    var black = mat(0x0a0a0a); var white = mat(0xf4f2ed); var red = mat(0xcc2222);
+    // suit lapels
+    piece(GS.box(0.16, 0.22, 0.06), black, -0.06, 0.78, -0.08, g).castShadow = false;
+    piece(GS.box(0.16, 0.22, 0.06), black, 0.06, 0.78, -0.08, g).castShadow = false;
+    // tie
+    piece(GS.box(0.04, 0.26, 0.03), red, 0, 0.8, -0.12, g).castShadow = false;
+    // Tesla T badge
+    piece(GS.box(0.05, 0.05, 0.02), white, 0, 0.9, -0.13, g).castShadow = false;
+    return g;
+  }
+
+  function buildMaxv() {
+    var g = buildPerson({ skin: 0xf2c9a8, shirt: 0x1e3a8a, pants: 0x1e3a8a, shoes: 0x0a0a0a, hair: 0xc4a06a, hairStyle: "short" });
+    var blue = mat(0x1e3a8a); var red = mat(0xcc2222); var yellow = mat(0xf5c518); var white = mat(0xf4f2ed);
+    // Red Bull style cap
+    var cap = piece(GS.cyl(0.22, 0.22, 0.06, 12), blue, 0, 0.96, 0, g);
+    cap.castShadow = false;
+    var brim = piece(GS.box(0.26, 0.02, 0.18), blue, 0, 0.95, -0.12, g);
+    brim.castShadow = false;
+    // number 1 patch
+    piece(GS.box(0.06, 0.06, 0.02), yellow, 0, 0.96, -0.2, g).castShadow = false;
+    // racing stripes on shirt
+    piece(GS.box(0.3, 0.04, 0.02), red, 0, 0.78, -0.13, g).castShadow = false;
+    piece(GS.box(0.3, 0.04, 0.02), yellow, 0, 0.72, -0.13, g).castShadow = false;
+    return g;
+  }
+
+  function buildKanye() {
+    var g = buildPerson({ skin: 0x8a5a3a, shirt: 0x0a0a0a, pants: 0x0a0a0a, shoes: 0x3a2a1a, hair: 0x1a1208, hairStyle: "short" });
+    var black = mat(0x0a0a0a); var gold = mat(0xd4af37); var white = mat(0xf4f2ed);
+    // oversized hoodie
+    piece(GS.box(0.42, 0.34, 0.26), black, 0, 0.76, 0, g).castShadow = false;
+    // sunglasses
+    piece(GS.box(0.26, 0.06, 0.04), black, 0, 0.88, -0.16, g).castShadow = false;
+    piece(GS.box(0.02, 0.02, 0.04), gold, 0, 0.88, -0.14, g).castShadow = false;
+    // Yeezy-style shoes (chunky)
+    piece(GS.box(0.16, 0.08, 0.26), white, -0.1, 0.1, 0.02, g).castShadow = false;
+    piece(GS.box(0.16, 0.08, 0.26), white, 0.1, 0.1, 0.02, g).castShadow = false;
+    return g;
+  }
+
+  function buildBezos() {
+    var g = buildPerson({ skin: 0xf0c0a0, shirt: 0x1a2a4a, pants: 0x2a2a2a, shoes: 0x0a0a0a, hair: 0x9a9a9a, hairStyle: "short" });
+    var blue = mat(0x1a2a4a); var orange = mat(0xff9900); var white = mat(0xf4f2ed);
+    // balding: remove hair, keep sides
+    // Amazon smile on shirt
+    piece(GS.torus(0.06, 0.012, 6, 16, Math.PI), orange, 0, 0.74, -0.13, g).rotation.z = Math.PI;
+    piece(GS.box(0.012, 0.012, 0.02), orange, -0.06, 0.74, -0.13, g).castShadow = false;
+    piece(GS.box(0.012, 0.012, 0.02), orange, 0.06, 0.74, -0.13, g).castShadow = false;
+    // blue blazer lapels
+    piece(GS.box(0.14, 0.2, 0.05), blue, -0.07, 0.78, -0.09, g).castShadow = false;
+    piece(GS.box(0.14, 0.2, 0.05), blue, 0.07, 0.78, -0.09, g).castShadow = false;
+    return g;
+  }
+
+  function buildGates() {
+    var g = buildPerson({ skin: 0xf0c0a0, shirt: 0x4a6a8a, pants: 0x3a3a3a, shoes: 0x1a1a1a, hair: 0x8a7a6a, hairStyle: "short" });
+    var gray = mat(0x6a6a6a); var blue = mat(0x4a6a8a); var black = mat(0x0a0a0a);
+    // glasses
+    piece(GS.torus(0.05, 0.008, 6, 12), black, -0.09, 0.88, -0.15, g).castShadow = false;
+    piece(GS.torus(0.05, 0.008, 6, 12), black, 0.09, 0.88, -0.15, g).castShadow = false;
+    piece(GS.box(0.06, 0.008, 0.02), black, 0, 0.88, -0.15, g).castShadow = false;
+    // sweater vest
+    piece(GS.box(0.34, 0.26, 0.2), gray, 0, 0.72, 0, g).castShadow = false;
+    return g;
+  }
+
+  function buildZuck() {
+    var g = buildPerson({ skin: 0xf0c0a0, shirt: 0x8a8a8a, pants: 0x3a4a5a, shoes: 0x1a1a1a, hair: 0x6a4a3a, hairStyle: "short" });
+    var gray = mat(0x8a8a8a); var blue = mat(0x1877f2);
+    // plain gray t-shirt (already shirt)
+    // Meta infinity-ish logo on chest
+    piece(GS.torus(0.05, 0.01, 6, 16, Math.PI * 1.5), blue, 0, 0.78, -0.13, g).castShadow = false;
+    return g;
+  }
+
   function buildHamster() {
     var g = new THREE.Group();
     var fur = mat(0xf2c48a);
@@ -5545,6 +5779,12 @@
       case "pirate": return buildPirate();
       case "phoenix": return buildPhoenix();
       case "ireya": return buildIreya();
+      case "elon": return buildElon();
+      case "maxv": return buildMaxv();
+      case "kanye": return buildKanye();
+      case "bezos": return buildBezos();
+      case "gates": return buildGates();
+      case "zuck": return buildZuck();
       default: return buildChicken();
     }
   }
@@ -5777,6 +6017,9 @@
   var freeMove = { x: 0, z: 0 };
   var freeStep = { active: false, t: 0, gap: 0, fromX: 0, fromZ: 0, toX: 0, toZ: 0 };
   var freeSigns = [];
+  var freeZone = "meadow";
+  var freePortals = [];
+  var freeBoxes = [];
   var freeSignGroup = null;
   var signReturnState = "free";
   var keyState = { up: false, down: false, left: false, right: false };
@@ -5889,6 +6132,25 @@
     var wp = new THREE.Vector3();
     row.coin.group.getWorldPosition(wp);
     spawnBurst(wp.x, wp.y, wp.z, [0xffd23f, 0xfff0a8, 0xffb300], 9, 2.2, 0.06);
+  }
+
+  function unlockRichCharacter() {
+    var rich = ["elon", "maxv", "kanye", "bezos", "gates", "zuck"];
+    var locked = rich.filter(function (id) { return !unlocked.has(id); });
+    if (locked.length === 0) {
+      coins += 50;
+      coinsEl.textContent = coins;
+      panelCoinsEl.textContent = coins;
+      persist();
+      toast("Supercar bonus! +50 coins");
+      return;
+    }
+    var id = locked[Math.floor(Math.random() * locked.length)];
+    var ch = characterById(id);
+    unlocked.add(id);
+    persist();
+    toast("Supercar! Unlocked " + ch.name + "!");
+    spawnBurst(player.x, 0.6, player.z, [0xffd700, 0xfff0a8, 0xffb300], 14, 2.6, 0.07);
   }
 
   // ---------------------------------------------------------------
@@ -6370,6 +6632,20 @@
           if (car.dir > 0 && car.x - car.len / 2 > LANE_SPAN / 2) car.x -= LANE_SPAN;
           if (car.dir < 0 && car.x + car.len / 2 < -LANE_SPAN / 2) car.x += LANE_SPAN;
           car.mesh.position.x = car.x;
+        }
+        // move + collect supercar
+        if (row.supercar && !row.supercar.collected) {
+          var sc = row.supercar;
+          sc.x += sc.dir * sc.speed * dt;
+          if (sc.dir > 0 && sc.x > LANE_SPAN / 2) sc.x -= LANE_SPAN;
+          if (sc.dir < 0 && sc.x < -LANE_SPAN / 2) sc.x += LANE_SPAN;
+          sc.mesh.position.x = sc.x;
+          // collect if player close
+          if (state === "playing" && Math.abs(player.z + row.index) < 0.62 && Math.abs(player.x - sc.x) < 0.9) {
+            sc.collected = true;
+            sc.mesh.visible = false;
+            unlockRichCharacter();
+          }
         }
       } else if (row.type === "water") {
         for (var j = 0; j < row.logs.length; j++) {
