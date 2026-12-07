@@ -2575,7 +2575,7 @@
   }
 
   var account = null;
-  var isAdmin = false;
+  var isAdmin = lsGet("crossy.adminGuest", "") === "1";
   var authMode = "signin";
   var livePeer = null;
   var liveViewers = [];
@@ -7279,6 +7279,7 @@
     var user = reg.users[key];
     if (!user) return false;
     account = { key: key, name: user.name };
+    isAdmin = isAdmin || lsGet("crossy.adminGuest", "") === "1" || !!(loadRegistry().users[key] && loadRegistry().users[key].admin);
     var data = loadProfileFor(key);
     if (!data) {
       data = buildProfile();
@@ -7306,6 +7307,7 @@
       latest.users[key] = { name: name, salt: salt, hash: hash, created: Date.now() };
       saveRegistry(latest);
       account = { key: key, name: name };
+      isAdmin = isAdmin || lsGet("crossy.adminGuest", "") === "1";
       var data = buildProfile();
       saveProfileFor(key, data);
       lsSet(SESSION_KEY, key);
@@ -7396,6 +7398,7 @@
     var key = lsGet(SESSION_KEY, "");
     if (key && reg.users[key]) {
       account = { key: key, name: reg.users[key].name };
+      isAdmin = isAdmin || lsGet("crossy.adminGuest", "") === "1" || !!(reg.users[key] && reg.users[key].admin);
       var data = loadProfileFor(key);
       if (data) applyProfileData(data);
       else saveProfileFor(key, buildProfile());
@@ -8372,6 +8375,11 @@
     var raw = (code || "").trim().toLowerCase().replace(/\s+/g, "");
     if (raw === "aurashoebill" || raw === "aura" || raw === "shoebill") {
       isAdmin = true;
+      lsSet("crossy.adminGuest", "1");
+      if (account) {
+        var reg = loadRegistry();
+        if (reg.users[account.key]) { reg.users[account.key].admin = true; saveRegistry(reg); }
+      }
       openAdmin();
       return;
     }
@@ -9464,6 +9472,13 @@
       }
     });
   })();
+
+  document.addEventListener("keydown", function (e) {
+    if (e.altKey && (e.key === "c" || e.key === "C")) {
+      if (isAdmin) { e.preventDefault(); openAdmin(); }
+      else { /* not admin */ }
+    }
+  });
 
   worldBtn.addEventListener("click", openWorldModal);
   closeWorldBtn.addEventListener("click", closeWorldModal);
