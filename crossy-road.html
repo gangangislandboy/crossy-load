@@ -2617,6 +2617,7 @@
   var coins = guestData.coins;
   var selected = guestData.selected;
   var unlocked = new Set();
+  var carDeathCount = parseInt(lsGet("crossy.carDeaths", "0"), 10) || 0;
   guestData.unlocked.forEach(function (id) { if (typeof id === "string") unlocked.add(id); });
   if (!unlocked.has("chicken")) unlocked.add("chicken");
   var records = normalizeRecords(guestData.records);
@@ -4398,6 +4399,7 @@
     { id: "pirate", name: "Pirate", cost: 0, gacha: true, rarity: "epic" },
     { id: "phoenix", name: "Phoenix", cost: 0, gacha: true, rarity: "legendary" },
     { id: "ireya", name: "이이레", cost: 0, secret: true },
+    { id: "toast", name: "Toast", cost: 0, secret: true },
     { id: "elon", name: "Elon Musk", cost: 0, gacha: true, rarity: "legendary" },
     { id: "maxv", name: "Max Verstappen", cost: 0, gacha: true, rarity: "legendary" },
     { id: "kanye", name: "Kanye West", cost: 0, gacha: true, rarity: "legendary" },
@@ -5548,6 +5550,34 @@
     return g;
   }
 
+  function buildToast() {
+    var g = new THREE.Group();
+    var bread = mat(0xe8a84a, { roughness: 0.7 });
+    var crust = mat(0xb87333, { roughness: 0.8 });
+    var butter = mat(0xfff2a6, { roughness: 0.4 });
+    // toast body (rounded box)
+    var body = piece(GS.box(0.78, 0.92, 0.18), bread, 0, 0.5, 0, g);
+    body.castShadow = true;
+    // crust edges
+    piece(GS.box(0.82, 0.08, 0.22), crust, 0, 0.96, 0, g).castShadow = false;
+    piece(GS.box(0.82, 0.08, 0.22), crust, 0, 0.04, 0, g).castShadow = false;
+    piece(GS.box(0.08, 0.92, 0.22), crust, -0.37, 0.5, 0, g).castShadow = false;
+    piece(GS.box(0.08, 0.92, 0.22), crust, 0.37, 0.5, 0, g).castShadow = false;
+    // butter pat on top
+    var pat = piece(GS.box(0.34, 0.06, 0.22), butter, 0, 1.02, 0, g);
+    pat.castShadow = false;
+    // face
+    [-1, 1].forEach(function (s) {
+      var eye = piece(GS.ball(0.055, 10), mat(0x3a2a1a), s * 0.16, 0.62, -0.12, g);
+      eye.castShadow = false;
+      var cheek = piece(GS.ball(0.05, 8), mat(0xffb3a0), s * 0.22, 0.5, -0.1, g);
+      cheek.castShadow = false;
+    });
+    var smile = piece(GS.torus(0.09, 0.012, 6, 12, Math.PI), mat(0x3a2a1a), 0, 0.46, -0.12, g);
+    smile.castShadow = false;
+    return g;
+  }
+
   function buildHamster() {
     var g = new THREE.Group();
     var fur = mat(0xf2c48a);
@@ -5779,6 +5809,7 @@
       case "pirate": return buildPirate();
       case "phoenix": return buildPhoenix();
       case "ireya": return buildIreya();
+      case "toast": return buildToast();
       case "elon": return buildElon();
       case "maxv": return buildMaxv();
       case "kanye": return buildKanye();
@@ -6302,6 +6333,15 @@
 
   function die(kind) {
     if (state !== "playing" || !player.alive) return;
+    if (kind === "car") {
+      carDeathCount++;
+      lsSet("crossy.carDeaths", String(carDeathCount));
+      if (carDeathCount >= 100 && !unlocked.has("toast")) {
+        unlocked.add("toast");
+        persist();
+        toast("이제 노릇노릇하게 구워졌습니다!");
+      }
+    }
     player.alive = false;
     player.ride = null;
     state = "dying";
