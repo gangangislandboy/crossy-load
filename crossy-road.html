@@ -8633,10 +8633,12 @@
       var conn = peer.connect(worldPeerId(code), { reliable: true });
       worldConn = conn;
       conn.on("data", worldOnGuestData);
-      conn.on("open", function () {
+      function worldGuestOpen() {
         worldSend({ t: "hi", name: worldNameOf(raceMyName()), ch: selected });
         worldRenderStatus();
-      });
+      }
+      if (conn.open) worldGuestOpen();
+      else conn.on("open", worldGuestOpen);
       conn.on("close", function () {
         if (worldConn !== conn) return;
         worldFail("The host left the world.");
@@ -9051,8 +9053,10 @@
   setInterval(loadWorldWeather, 15 * 60 * 1000);
   setInterval(applyWorldEnvironment, 60 * 1000);
   initAuth();
+  var autoStartedWorld = false;
   if (spectatorCode) enterSpectate(spectatorCode);
   else if (raceCodeParam) raceJoin(raceCodeParam);
+  else if (worldCodeParam) { autoStartedWorld = true; startFreeRoam(); }
   if (!unlocked.has(selected)) selected = "chicken";
   setCharacterModel(selected);
   createSecretNpc();
@@ -9061,9 +9065,9 @@
   updateAccountChip();
   resize();
 
-  if (!spectatorCode && !raceCodeParam) {
+  if (!spectatorCode && !raceCodeParam && !autoStartedWorld) {
     showMainMenu();
-  } else {
+  } else if (raceCodeParam || spectatorCode) {
     resetRun();
     state = "menu";
     startOverlay.hidden = true;
