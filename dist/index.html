@@ -5912,14 +5912,16 @@
   }
 
   function characterById(id) {
-    var list = allCharacters();
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].id === id) return list[i];
+    for (var i = 0; i < CHARACTERS.length; i++) {
+      if (CHARACTERS[i].id === id) return CHARACTERS[i];
     }
-    // rainbow fallback
     if (typeof id === "string" && id.indexOf("_rainbow") === id.length - 8) {
-      var base = characterById(id.slice(0, -8));
-      return { id: id, name: base.name + " (Rainbow)", cost: 0, gacha: false, secret: false, rainbow: true, base: base.id, thumb: rainbowThumbMap[base.id] || "" };
+      var base = id.slice(0, -8);
+      for (var j = 0; j < CHARACTERS.length; j++) {
+        if (CHARACTERS[j].id === base) {
+          return { id: id, name: CHARACTERS[j].name + " (Rainbow)", cost: 0, gacha: false, secret: false, rainbow: true, base: base, thumb: (rainbowThumbMap && rainbowThumbMap[base]) || "" };
+        }
+      }
     }
     return CHARACTERS[0];
   }
@@ -7082,8 +7084,11 @@
     unlocked.forEach(function (id) {
       if (typeof id === "string" && id.indexOf("_rainbow") === id.length - 8) {
         var base = id.slice(0, -8);
-        var ch = characterById(base);
-        entries.push({ id: id, name: ch.name + " (Rainbow)", cost: 0, gacha: false, secret: false, rainbow: true, base: base, thumb: (rainbowThumbMap && rainbowThumbMap[base]) || "" });
+        var baseName = base;
+        for (var i = 0; i < CHARACTERS.length; i++) {
+          if (CHARACTERS[i].id === base) { baseName = CHARACTERS[i].name; break; }
+        }
+        entries.push({ id: id, name: baseName + " (Rainbow)", cost: 0, gacha: false, secret: false, rainbow: true, base: base, thumb: (rainbowThumbMap && rainbowThumbMap[base]) || "" });
       }
     });
     return entries;
