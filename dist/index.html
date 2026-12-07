@@ -8748,7 +8748,7 @@
     worldCodeEl.textContent = "-----";
     worldStatusEl.textContent = "Creating world...";
     worldHostAttempt(0);
-    worldTickTimer = setInterval(worldTick, 140);
+    worldTickTimer = setInterval(worldTick, 100);
   }
 
   function worldJoin(code) {
@@ -8788,6 +8788,8 @@
       function worldGuestOpen() {
         worldSend({ t: "hi", name: worldNameOf(raceMyName()), ch: selected });
         worldRenderStatus();
+        // Send an initial position immediately so friends see us right away.
+        setTimeout(function () { try { worldTick(); } catch (e) {} }, 50);
       }
       if (conn.open) worldGuestOpen();
       else conn.on("open", worldGuestOpen);
@@ -8805,7 +8807,7 @@
       else if (type !== "disconnected") worldFail("Could not join. Check your internet connection.");
     });
 
-    worldTickTimer = setInterval(worldTick, 140);
+    worldTickTimer = setInterval(worldTick, 100);
   }
 
   function worldAcceptConn(conn) {
@@ -8820,7 +8822,7 @@
     conn.on("data", function (msg) { worldOnHostData(id, msg); });
     conn.on("close", function () { worldDropConn(id); });
     conn.on("error", function () { worldDropConn(id); });
-    function ready() { worldSendTo(conn, { t: "hi", you: id }); }
+    function ready() { worldSendTo(conn, { t: "hi", you: id }); setTimeout(function () { try { worldTick(); } catch (e) {} }, 50); }
     if (conn.open) ready();
     else conn.on("open", ready);
   }
