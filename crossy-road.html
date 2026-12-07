@@ -2410,12 +2410,29 @@
       <button class="btn btn-primary" id="adminSpawnRainbow" type="button">Spawn Rainbow River</button>
       <button class="btn btn-primary" id="adminUnlockAll" type="button">Unlock All Characters</button>
       <hr style="border:none;border-top:1px solid rgba(0,0,0,.1);margin:6px 0;">
-      <input id="adminBanName" type="text" placeholder="Account name to ban" style="padding:8px;border-radius:8px;border:1px solid #ccc;" />
-      <button class="btn btn-primary" id="adminBanBtn" type="button">Ban Account</button>
-      <input id="adminOldName" type="text" placeholder="Old name" style="padding:8px;border-radius:8px;border:1px solid #ccc;" />
-      <input id="adminNewName" type="text" placeholder="New name" style="padding:8px;border-radius:8px;border:1px solid #ccc;" />
-      <button class="btn btn-primary" id="adminRenameBtn" type="button">Rename Account</button>
+      <button class="btn btn-primary" id="adminPlayersBtn" type="button">Players</button>
       <button class="btn" id="adminClose" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="playersModal" hidden>
+  <div class="card" style="max-width:460px;">
+    <h2>Players</h2>
+    <p class="auth-note">Select a player to manage.</p>
+    <div id="playersList" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:50vh;overflow:auto;"></div>
+    <button class="btn" id="playersClose" type="button" style="margin-top:10px;">Close</button>
+  </div>
+</div>
+
+<div class="modal" id="skinPickerModal" hidden>
+  <div class="card" style="max-width:520px;">
+    <h2>Give Skin</h2>
+    <p class="auth-note">Choose a skin to grant.</p>
+    <div id="skinPickerGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;max-height:50vh;overflow:auto;"></div>
+    <button class="btn" id="skinPickerClose" type="button" style="margin-top:10px;">Close</button>
+  </div>
+</div>
     </div>
   </div>
 </div>
@@ -9549,42 +9566,138 @@
       persist();
       toast("All characters unlocked");
     });
-    var banBtn = document.getElementById("adminBanBtn");
-    if (banBtn) banBtn.addEventListener("click", function () {
-      var name = (document.getElementById("adminBanName").value || "").trim();
-      if (!name) { toast("Enter a name"); return; }
-      var reg = loadRegistry();
-      var found = null;
-      Object.keys(reg.users).forEach(function (k) {
-        if (reg.users[k].name === name) found = k;
-      });
-      if (found) {
-        delete reg.users[found];
-        lsSet(ACCOUNTS_KEY, JSON.stringify(reg));
-        toast("Banned " + name);
-      } else {
-        toast("Account not found");
-      }
+    var playersBtn = document.getElementById("adminPlayersBtn");
+    if (playersBtn) playersBtn.addEventListener("click", function () {
+      openPlayersModal();
     });
-    var renameBtn = document.getElementById("adminRenameBtn");
-    if (renameBtn) renameBtn.addEventListener("click", function () {
-      var oldN = (document.getElementById("adminOldName").value || "").trim();
-      var newN = (document.getElementById("adminNewName").value || "").trim();
-      if (!oldN || !newN) { toast("Enter both names"); return; }
-      var reg = loadRegistry();
-      var found = null;
-      Object.keys(reg.users).forEach(function (k) {
-        if (reg.users[k].name === oldN) found = k;
-      });
-      if (found) {
-        reg.users[found].name = newN;
-        lsSet(ACCOUNTS_KEY, JSON.stringify(reg));
-        toast("Renamed " + oldN + " -> " + newN);
-      } else {
-        toast("Account not found");
-      }
-    });
+    var playersClose = document.getElementById("playersClose");
+    if (playersClose) playersClose.addEventListener("click", closePlayersModal);
+    var skinPickerClose = document.getElementById("skinPickerClose");
+    if (skinPickerClose) skinPickerClose.addEventListener("click", closeSkinPicker);
   })();
+
+  // selected player for give-skin flow
+  var adminSelectedPlayerKey = null;
+
+  function openPlayersModal() {
+    var m = document.getElementById("playersModal");
+    if (!m) return;
+    renderPlayersList();
+    m.hidden = false;
+  }
+  function closePlayersModal() {
+    var m = document.getElementById("playersModal");
+    if (m) m.hidden = true;
+  }
+  function renderPlayersList() {
+    var list = document.getElementById("playersList");
+    if (!list) return;
+    list.innerHTML = "";
+    var reg = loadRegistry();
+    var keys = Object.keys(reg.users);
+    if (keys.length === 0) {
+      list.textContent = "No accounts.";
+      return;
+    }
+    keys.forEach(function (k) {
+      var u = reg.users[k];
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;gap:6px;padding:6px;border:1px solid rgba(0,0,0,.1);border-radius:8px;";
+      var name = document.createElement("span");
+      name.textContent = u.name;
+      name.style.cssText = "flex:1;font-weight:600;";
+      row.appendChild(name);
+
+      var renameB = document.createElement("button");
+      renameB.className = "btn";
+      renameB.textContent = "Rename";
+      renameB.addEventListener("click", function () {
+        var nn = window.prompt("New name for " + u.name + ":", u.name);
+        if (!nn) return;
+        nn = nn.trim();
+        if (nn.length < 2) { toast("Name too short"); return; }
+        var r = loadRegistry();
+        if (r.users[k]) { r.users[k].name = nn; lsSet(ACCOUNTS_KEY, JSON.stringify(r)); }
+        toast("Renamed to " + nn);
+        renderPlayersList();
+      });
+      row.appendChild(renameB);
+
+      var skinB = document.createElement("button");
+      skinB.className = "btn";
+      skinB.textContent = "Give Skin";
+      skinB.addEventListener("click", function () {
+        adminSelectedPlayerKey = k;
+        openSkinPicker();
+      });
+      row.appendChild(skinB);
+
+      var banB = document.createElement("button");
+      banB.className = "btn";
+      banB.textContent = "Ban";
+      banB.addEventListener("click", function () {
+        if (!confirm("Ban " + u.name + "?")) return;
+        var r = loadRegistry();
+        delete r.users[k];
+        lsSet(ACCOUNTS_KEY, JSON.stringify(r));
+        toast("Banned " + u.name);
+        renderPlayersList();
+      });
+      row.appendChild(banB);
+
+      list.appendChild(row);
+    });
+  }
+
+  function openSkinPicker() {
+    var m = document.getElementById("skinPickerModal");
+    if (!m) return;
+    var grid = document.getElementById("skinPickerGrid");
+    if (grid) {
+      grid.innerHTML = "";
+      allCharacters().forEach(function (ch) {
+        var card = document.createElement("button");
+        card.type = "button";
+        card.style.cssText = "padding:4px;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:#fff;cursor:pointer;";
+        if (ch.thumb) {
+          var img = document.createElement("img");
+          img.src = ch.thumb;
+          img.style.cssText = "width:100%;height:auto;";
+          card.appendChild(img);
+        }
+        var nm = document.createElement("div");
+        nm.textContent = ch.name;
+        nm.style.cssText = "font-size:11px;text-align:center;margin-top:2px;";
+        card.appendChild(nm);
+        card.addEventListener("click", function () {
+          giveSkinToPlayer(adminSelectedPlayerKey, ch.id);
+        });
+        grid.appendChild(card);
+      });
+    }
+    m.hidden = false;
+  }
+  function closeSkinPicker() {
+    var m = document.getElementById("skinPickerModal");
+    if (m) m.hidden = true;
+  }
+  function giveSkinToPlayer(key, skinId) {
+    if (!key) { toast("No player selected"); return; }
+    var reg = loadRegistry();
+    if (!reg.users[key]) { toast("Player not found"); return; }
+    var data = loadProfileFor(key);
+    if (!data) data = { name: reg.users[key].name, coins: 0, best: 0, selected: "chicken", unlocked: [], records: [], updated: Date.now() };
+    if (!Array.isArray(data.unlocked)) data.unlocked = [];
+    if (data.unlocked.indexOf(skinId) === -1) data.unlocked.push(skinId);
+    saveProfileFor(key, data);
+    // if currently logged-in as this player, update local unlocked too
+    if (account && account.key === key) {
+      unlocked.add(skinId);
+      persist();
+    }
+    toast("Granted " + skinId + " to " + reg.users[key].name);
+    closeSkinPicker();
+  }
 
   document.addEventListener("keydown", function (e) {
     if (e.altKey && (e.key === "c" || e.key === "C")) {
