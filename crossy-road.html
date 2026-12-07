@@ -7734,7 +7734,7 @@
 
   function racePublicPlayers() {
     return racePlayers.map(function (p) {
-      return { id: p.id, name: p.name, ch: p.ch, team: p.team, best: p.best, score: p.score || 0, x: (isFinite(p.x) ? p.x : 0), z: (isFinite(p.z) ? p.z : 0), connected: p.connected };
+      return { id: p.id, name: p.name, ch: p.ch, team: p.team, best: p.best, score: p.score || 0, x: (isFinite(p.x) ? p.x : 0), z: (isFinite(p.z) ? p.z : 0), yaw: (isFinite(p.yaw) ? p.yaw : 0), alive: (p.alive !== false), connected: p.connected };
     });
   }
 
@@ -7870,6 +7870,8 @@
         score: Math.max(0, Number(p.score) || 0),
         x: isFinite(p.x) ? Number(p.x) : 0,
         z: isFinite(p.z) ? Number(p.z) : 0,
+        yaw: isFinite(p.yaw) ? Number(p.yaw) : 0,
+        alive: p.alive !== false,
         connected: p.connected !== false
       };
     });
@@ -8130,6 +8132,8 @@
       if (isFinite(msg.score)) p.score = Number(msg.score) || 0;
       if (isFinite(msg.x)) p.x = Number(msg.x);
       if (isFinite(msg.z)) p.z = Number(msg.z);
+      if (isFinite(msg.yaw)) p.yaw = Number(msg.yaw);
+      if (typeof msg.alive === "boolean") p.alive = msg.alive;
       p.ch = typeof msg.ch === "string" ? msg.ch : p.ch;
       p.connected = true;
       raceUpdateHud();
@@ -8299,8 +8303,10 @@
     var tz = isFinite(p.z) ? Number(p.z) : -( (p.score || p.best || 0) );
     av.tx = tx;
     av.tz = tz;
+    av.tyaw = isFinite(p.yaw) ? Number(p.yaw) : av.tyaw;
+    av.alive = (p.alive !== false);
     av.team = p.team;
-    av.grp.visible = true;
+    av.grp.visible = av.alive;
   }
 
   function updateRaceAvatars(dt) {
@@ -8324,8 +8330,10 @@
       var a = raceAvatars[i];
       a.x += (a.tx - a.x) * k;
       a.z += (a.tz - a.z) * k;
-      a.grp.visible = show;
+      a.yaw += (a.tyaw - a.yaw) * k;
+      a.grp.visible = show && a.alive;
       a.grp.position.set(a.x, Math.sin(worldTime * 5 + a.x) * 0.012, a.z);
+      a.grp.rotation.y = a.yaw;
     }
   }
 
@@ -8386,6 +8394,8 @@
     me.score = runScore;
     me.x = player.x;
     me.z = player.z;
+    me.yaw = player.targetYaw || player.yaw || 0;
+    me.alive = !!player.alive;
     me.ch = selected;
     raceBestSelf = me.best;
     raceRecalc();
@@ -8399,20 +8409,20 @@
       raceBroadcast({ t: "state", red: raceRed, blue: raceBlue, players: racePublicPlayers() });
       raceCheckWin();
     } else {
-      raceSend({ t: "progress", best: raceBestSelf, score: runScore, ch: selected, x: player.x, z: player.z });
+      raceSend({ t: "progress", best: raceBestSelf, score: runScore, ch: selected, x: player.x, z: player.z, yaw: player.targetYaw || player.yaw || 0, alive: !!player.alive });
     }
   }
 
   function raceOnScore() {
     if (!raceActive || raceOver) return;
     raceSyncSelf();
-    if (!raceHost) raceSend({ t: "progress", best: raceBestSelf, score: runScore, ch: selected, x: player.x, z: player.z });
+    if (!raceHost) raceSend({ t: "progress", best: raceBestSelf, score: runScore, ch: selected, x: player.x, z: player.z, yaw: player.targetYaw || player.yaw || 0, alive: !!player.alive });
   }
 
   function raceOnDeath() {
     if (!raceActive || raceOver) return;
     raceSyncSelf();
-    if (!raceHost) raceSend({ t: "progress", best: raceBestSelf, score: runScore, ch: selected, x: player.x, z: player.z });
+    if (!raceHost) raceSend({ t: "progress", best: raceBestSelf, score: runScore, ch: selected, x: player.x, z: player.z, yaw: player.targetYaw || player.yaw || 0, alive: !!player.alive });
   }
 
   function raceCheckWin() {
@@ -8579,7 +8589,7 @@
     scene.add(grp);
     var friend = {
       id: id, ch: chId, name: worldNameOf(p.name), grp: grp, model: model, label: label,
-      x: x, z: z, tx: x, tz: z, yaw: yaw, tyaw: yaw, on: p.on === 0 ? 0 : 1
+      x: x, z: z, tx: x, tz: z, yaw: yaw, tyaw: yaw, on: p.on === 0 ? 0 : 1, alive: p.alive !== false
     };
     worldAvatars.push(friend);
     worldRefreshFriendButton();
@@ -8603,6 +8613,7 @@
     if (isFinite(p.z)) friend.tz = Number(p.z);
     if (isFinite(p.yaw)) friend.tyaw = Number(p.yaw);
     friend.on = p.on === 0 ? 0 : 1;
+    friend.alive = (p.alive !== false);
     friend.grp.visible = true;
     worldRefreshFriendButton();
   }
@@ -8628,7 +8639,7 @@
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
       f.yaw += dy * k;
-      f.grp.visible = show && f.on !== 0;
+      f.grp.visible = show && f.on !== 0 && (f.alive !== false);
       f.grp.position.set(f.x, Math.sin(worldTime * 5 + f.x) * 0.012, f.z);
       f.grp.rotation.y = f.yaw;
     }
@@ -8641,7 +8652,8 @@
       x: Math.round(player.x * 100) / 100,
       z: Math.round(player.z * 100) / 100,
       yaw: Math.round((player.targetYaw || player.yaw) * 100) / 100,
-      on: worldSelfVisible()
+      on: worldSelfVisible(),
+      alive: !!player.alive
     };
     if (worldHost) {
       msg.id = "host";
@@ -8847,7 +8859,7 @@
     }
     if (msg.t === "pos") {
 
-      worldUpsertFriend({ id: id, name: msg.name, ch: msg.ch, x: msg.x, z: msg.z, yaw: msg.yaw, on: msg.on });
+      worldUpsertFriend({ id: id, name: msg.name, ch: msg.ch, x: msg.x, z: msg.z, yaw: msg.yaw, on: msg.on, alive: msg.alive });
       worldBroadcast({
         t: "pos", id: id, name: worldNameOf(msg.name), ch: msg.ch,
         x: msg.x, z: msg.z, yaw: msg.yaw, on: msg.on
