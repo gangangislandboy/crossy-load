@@ -1828,6 +1828,25 @@
     line-height: 1;
   }
 
+  .race-ranking {
+    flex: 0 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 8px;
+    color: #e6f0e8;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    line-height: 1.2;
+  }
+  .race-ranking .rk {
+    background: rgba(255,255,255,0.12);
+    border-radius: 6px;
+    padding: 2px 6px;
+  }
+  .race-ranking .rk.me { background: rgba(255,210,63,0.25); color: #ffe680; }
+
   .race-roster {
     display: flex;
     flex-direction: column;
@@ -2120,6 +2139,7 @@
     <div class="race-goal">FIRST TEAM TO<br><b id="raceTarget">20</b></div>
     <div class="race-side blue"><span>BLUE</span><b id="raceBlue">0</b></div>
     <div class="race-me" id="raceMe">YOU 0 · RED</div>
+    <div class="race-ranking" id="raceRanking"></div>
   </div>
 
   <div class="overlay menu-overlay" id="startOverlay">
@@ -2559,6 +2579,7 @@
   var raceHost = false;
   var raceActive = false;
   var raceOver = false;
+  var raceAvatars = [];
   var raceCode = "";
   var raceLink = "";
   var raceBestSelf = 0;
@@ -2801,6 +2822,7 @@
   var raceBlueEl = el("raceBlue");
   var raceTargetEl = el("raceTarget");
   var raceMe = el("raceMe");
+  var raceRanking = el("raceRanking");
   var raceRoster = el("raceRoster");
   var startRaceBtn = el("startRaceBtn");
   var raceCount = el("raceCount");
@@ -6565,6 +6587,7 @@
       updateEagle(dt);
       updateNpc(dt);
       updateWorldFriends(dt);
+      if (raceActive) updateRaceAvatars(dt);
       updatePlayer(dt);
       worldWeatherTime += dt;
       updateWeatherParticles(dt);
@@ -7690,7 +7713,7 @@
 
   function racePublicPlayers() {
     return racePlayers.map(function (p) {
-      return { id: p.id, name: p.name, ch: p.ch, team: p.team, best: p.best, connected: p.connected };
+      return { id: p.id, name: p.name, ch: p.ch, team: p.team, best: p.best, score: p.score || 0, connected: p.connected };
     });
   }
 
@@ -7802,6 +7825,16 @@
     raceTargetEl.textContent = RACE_TARGET;
     var me = racePlayerById(raceSelfId);
     raceMe.textContent = "YOU " + (me ? me.best : raceBestSelf) + " · " + raceSelfTeam.toUpperCase();
+    if (raceRanking) {
+      var sorted = racePlayers.slice().sort(function (a, b) { return (b.score || b.best || 0) - (a.score || a.best || 0); });
+      raceRanking.innerHTML = "";
+      sorted.forEach(function (p, i) {
+        var span = document.createElement("span");
+        span.className = "rk" + (p.id === raceSelfId ? " me" : "");
+        span.textContent = (i + 1) + ". " + (p.name || "Player") + " " + (p.score || p.best || 0);
+        raceRanking.appendChild(span);
+      });
+    }
   }
 
   function raceSetPlayers(list) {
@@ -7813,6 +7846,7 @@
         ch: typeof p.ch === "string" ? p.ch : "chicken",
         team: p.team === "blue" ? "blue" : "red",
         best: Math.max(0, Number(p.best) || 0),
+        score: Math.max(0, Number(p.score) || 0),
         connected: p.connected !== false
       };
     });
@@ -8070,6 +8104,7 @@
 
     if (msg.t === "progress") {
       p.best = Math.max(p.best, Number(msg.best) || 0);
+      if (isFinite(msg.score)) p.score = Number(msg.score) || 0;
       p.ch = typeof msg.ch === "string" ? msg.ch : p.ch;
       p.connected = true;
       raceUpdateHud();
@@ -8178,7 +8213,91 @@
     if (startRaceBtn) startRaceBtn.disabled = true;
   }
 
+  function raceClearAvatars() {
+    for (var i = 0; i < raceAvatars.length; i++) {
+      try { scene.remove(raceAvatars[i].grp); } catch (e) {}
+    }
+    raceAvatars = [];
+  }
+
+  function raceAvatarById(id) {
+    for (var i = 0; i < raceAvatars.length; i++) if (raceAvatars[i].id === id) return raceAvatars[i];
+    return null;
+  }
+
+  function raceAddAvatar(p) {
+    var id = String(p.id || "");
+    if (!id || id === raceSelfId) return null;
+    var chId = typeof p.ch === "string" ? p.ch : "chicken";
+    var grp = new THREE.Group();
+    grp.visible = false;
+    var model = buildCharacter(chId);
+    grp.add(model);
+    var label = worldNameLabel(p.name);
+    label.position.y = 1.12;
+    grp.add(label);
+    var shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.3, 18),
+      new THREE.MeshBasicMaterial({ color: 0x1d3a1d, transparent: true, opacity: 0.15, depthWrite: false })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.02;
+    grp.add(shadow);
+    var row = (typeof p.score === "number" ? p.score : (p.best || 0)) || 0;
+    var z = -row;
+    grp.position.set(0, 0, z);
+    scene.add(grp);
+    var av = { id: id, ch: chId, name: p.name, grp: grp, model: model, label: label, x: 0, z: z, tx: 0, tz: z, yaw: 0, tyaw: 0, team: p.team };
+    raceAvatars.push(av);
+    return av;
+  }
+
+  function raceUpsertAvatar(p) {
+    if (!p || !p.id) return;
+    var id = String(p.id);
+    if (id === raceSelfId) return;
+    var av = raceAvatarById(id);
+    if (!av) av = raceAddAvatar(p);
+    if (!av) return;
+    if (p.ch && typeof p.ch === "string" && p.ch !== av.ch) {
+      if (av.model) av.grp.remove(av.model);
+      av.ch = p.ch;
+      av.model = buildCharacter(av.ch);
+      av.grp.add(av.model);
+    }
+    var row = (typeof p.score === "number" ? p.score : (p.best || 0)) || 0;
+    av.tx = 0;
+    av.tz = -row;
+    av.team = p.team;
+  }
+
+  function updateRaceAvatars(dt) {
+    if (!raceActive) return;
+    // sync list
+    var ids = racePlayers.map(function (p) { return p.id; }).filter(function (id) { return id !== raceSelfId; });
+    for (var i = raceAvatars.length - 1; i >= 0; i--) {
+      if (ids.indexOf(raceAvatars[i].id) === -1) {
+        try { scene.remove(raceAvatars[i].grp); } catch (e) {}
+        raceAvatars.splice(i, 1);
+      }
+    }
+    racePlayers.forEach(function (p) {
+      if (p.id === raceSelfId) return;
+      raceUpsertAvatar(p);
+    });
+    var show = raceActive && !raceOver;
+    var k = 1 - Math.exp(-8 * dt);
+    for (var i = 0; i < raceAvatars.length; i++) {
+      var a = raceAvatars[i];
+      a.x += (a.tx - a.x) * k;
+      a.z += (a.tz - a.z) * k;
+      a.grp.visible = show;
+      a.grp.position.set(a.x, Math.sin(worldTime * 5 + a.x) * 0.012, a.z);
+    }
+  }
+
   function raceBeginRound() {
+    raceClearAvatars();
     raceActive = true;
     raceOver = false;
     raceBestSelf = 0;
@@ -8231,6 +8350,7 @@
     var me = racePlayerById(raceSelfId);
     if (!me) return;
     me.best = Math.max(me.best, runScore);
+    me.score = runScore;
     me.ch = selected;
     raceBestSelf = me.best;
     raceRecalc();
@@ -8298,6 +8418,7 @@
   }
 
   function raceLeave() {
+    raceClearAvatars();
     if (raceHost) raceBroadcast({ t: "over", winner: null, red: raceRed, blue: raceBlue, players: racePublicPlayers() });
     else raceSend({ t: "bye" });
     raceStopPeer();
