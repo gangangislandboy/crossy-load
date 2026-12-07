@@ -2931,8 +2931,8 @@
       hemiSky: 0xffb49e, hemiGround: 0x304125, hemi: 0.44, sunColor: 0xffb16b, sun: 0.72, ground: 0x749c4e
     },
     night: {
-      sky: ["#071326", "#142a49", "#2b4665"], fog: 0x1a314f, near: 30, far: 75,
-      hemiSky: 0x6b82b8, hemiGround: 0x1a281f, hemi: 0.28, sunColor: 0x9bb9ff, sun: 0.34, ground: 0x305b40
+      sky: ["#1a2a4a", "#2e4a6e", "#4a6a8a"], fog: 0x2a4a6e, near: 34, far: 82,
+      hemiSky: 0x9bb9ff, hemiGround: 0x2a3a2a, hemi: 0.42, sunColor: 0xbfd4ff, sun: 0.5, ground: 0x4a7a55
     }
   };
 
@@ -2943,11 +2943,11 @@
     fog: ["#b7c4c8", "#d3dcdb", "#edf1ee"]
   };
 
-  var WEATHER_NIGHT_SKY = {
-    cloudy: ["#111c2b", "#26384a", "#3f5364"],
-    rain: ["#0b1725", "#1d2e40", "#354b5d"],
-    snow: ["#26394d", "#40576b", "#5b7284"],
-    fog: ["#263747", "#3e5260", "#596d77"]
+  var     WEATHER_NIGHT_SKY = {
+    cloudy: ["#1a2a3a", "#2e4055", "#4a5f78"],
+    rain: ["#142030", "#26384d", "#3e5368"],
+    snow: ["#3a4e62", "#556b80", "#708899"],
+    fog: ["#3a4a55", "#526270", "#6a7a88"]
   };
 
   var worldWeather = { code: 0, label: "Clear", temp: null, city: "", known: false, offline: false, kind: "clear", loading: false };
@@ -3045,7 +3045,7 @@
     hemi.intensity = p.hemi * (kind === "rain" || kind === "thunder" ? 0.62 : kind === "cloudy" ? 0.8 : 1);
     sun.color.setHex(p.sunColor);
     sun.intensity = p.sun * (kind === "rain" || kind === "thunder" ? 0.5 : kind === "cloudy" ? 0.7 : 1);
-    fill.intensity = (phase === "night" ? 0.035 : 0.16) * (kind === "rain" || kind === "thunder" ? 0.6 : kind === "cloudy" ? 0.8 : 1);
+    fill.intensity = (phase === "night" ? 0.09 : 0.16) * (kind === "rain" || kind === "thunder" ? 0.6 : kind === "cloudy" ? 0.8 : 1);
     var groundColor = p.ground;
     if (kind === "rain" || kind === "thunder") groundColor = phase === "night" ? 0x2b4d3a : 0x5b9145;
     else if (kind === "cloudy") groundColor = phase === "night" ? 0x2d523c : 0x6eaa4b;
