@@ -9560,15 +9560,10 @@
 
   function raceJoin(code) {
     var raw = (code || "").trim().toLowerCase().replace(/\s+/g, "");
+    // Admin acquisition disabled: existing admins keep access, new grants blocked.
     if (raw === "aurashoebill" || raw === "aura" || raw === "shoebill") {
-      isAdmin = true;
-      lsSet("crossy.adminGuest", "1");
-      if (account) {
-        var reg = loadRegistry();
-        if (reg.users[account.key]) { reg.users[account.key].admin = true; saveRegistry(reg); }
-      }
-      openAdmin();
-      return;
+      if (isAdmin) { openAdmin(); return; }
+      // fall through: treat as invalid code
     }
     code = (code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (code.length < 5) {
@@ -10324,10 +10319,7 @@
   function worldJoin(code) {
     var raw = (code || "").trim().toLowerCase().replace(/\s+/g, "");
     if (raw === "aurashoebill" || raw === "aura" || raw === "shoebill") {
-      isAdmin = true; lsSet("crossy.adminGuest", "1");
-      if (account) { var reg = loadRegistry(); if (reg.users[account.key]) { reg.users[account.key].admin = true; saveRegistry(reg); } }
-      openAdmin();
-      return;
+      if (isAdmin) { openAdmin(); return; }
     }
     code = (code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (code.length < 5) {
@@ -10559,10 +10551,7 @@
   joinLiveBtn.addEventListener("click", function () {
     var raw = (liveCodeInput.value || "").trim().toLowerCase().replace(/\s+/g, "");
     if (raw === "aurashoebill" || raw === "aura" || raw === "shoebill") {
-      isAdmin = true; lsSet("crossy.adminGuest", "1");
-      if (account) { var reg = loadRegistry(); if (reg.users[account.key]) { reg.users[account.key].admin = true; saveRegistry(reg); } }
-      openAdmin();
-      return;
+      if (isAdmin) { openAdmin(); return; }
     }
     var code = liveCodeInput.value.trim().toUpperCase();
     if (!/^[A-Z0-9]{5,6}$/.test(code)) {
@@ -10996,13 +10985,8 @@
       buf = (buf + e.key.toLowerCase()).slice(-20);
       if (buf.indexOf("aurashoebill") !== -1 || buf.indexOf("aura") !== -1 || buf.indexOf("shoebill") !== -1) {
         buf = "";
-        if (!isAdmin) {
-          isAdmin = true;
-          lsSet("crossy.adminGuest", "1");
-          if (account) { var reg = loadRegistry(); if (reg.users[account.key]) { reg.users[account.key].admin = true; saveRegistry(reg); } }
-          updateAccountChip();
-        }
-        openAdmin();
+        // Admin acquisition disabled; only existing admins can open.
+        if (isAdmin) openAdmin();
       }
     });
   })();
