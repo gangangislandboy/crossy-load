@@ -5067,6 +5067,33 @@
       toast("Alien unlocked!");
     }
 
+    // multiplayer bounce: push apart when colliding with other players
+    if (worldAvatars && worldAvatars.length && !freeStep.active) {
+      for (var wbi = 0; wbi < worldAvatars.length; wbi++) {
+        var waf = worldAvatars[wbi];
+        var wdx = player.x - waf.x;
+        var wdz = player.z - waf.z;
+        var wd = Math.hypot(wdx, wdz);
+        if (wd > 0.001 && wd < 0.9) {
+          if (!waf._bumping) {
+            waf._bumping = true;
+            var wnx = wdx / wd, wnz = wdz / wd;
+            player.x += wnx * 0.55;
+            player.z += wnz * 0.55;
+            playerGroup.position.set(player.x, 0, player.z);
+            var bumpMsg = { t: "bump", from: worldSelfId, to: waf.id, dx: -wnx, dz: -wnz };
+            var wc = (typeof worldConnById === "function") ? worldConnById(waf.id) : null;
+            if (wc) worldSendTo(wc.conn, bumpMsg);
+            else if (worldHost) worldBroadcast(bumpMsg, waf.id);
+            else if (typeof worldSend === "function") worldSend(bumpMsg);
+            shake = 0.12;
+          }
+        } else {
+          waf._bumping = false;
+        }
+      }
+    }
+
     // minimap
     (function () {
       var canvas = document.getElementById("freeMap");
@@ -10771,6 +10798,19 @@
       }, id);
       return;
     }
+    if (msg.t === "bump") {
+      if (msg.to === "host" || msg.to === worldSelfId) {
+        if (freeMode && state === "free" && !freeStep.active) {
+          player.x += (msg.dx || 0) * 0.55;
+          player.z += (msg.dz || 0) * 0.55;
+          playerGroup.position.set(player.x, 0, player.z);
+        }
+      } else {
+        var tc = (typeof worldConnById === "function") ? worldConnById(msg.to) : null;
+        if (tc) worldSendTo(tc.conn, msg);
+      }
+      return;
+    }
     if (msg.t === "bye") worldDropConn(id);
   }
 
@@ -10787,6 +10827,16 @@
     }
     if (msg.t === "join") { worldUpsertFriend(msg); worldRenderStatus(); return; }
     if (msg.t === "pos") {  worldUpsertFriend(msg); return; }
+    if (msg.t === "bump") {
+      if (msg.to === worldSelfId) {
+        if (freeMode && state === "free" && !freeStep.active) {
+          player.x += (msg.dx || 0) * 0.55;
+          player.z += (msg.dz || 0) * 0.55;
+          playerGroup.position.set(player.x, 0, player.z);
+        }
+      }
+      return;
+    }
     if (msg.t === "left") { worldRemoveFriend(String(msg.id || "")); worldRenderStatus(); return; }
     if (msg.t === "full") { worldFail("This world is full."); return; }
   }
