@@ -7539,6 +7539,7 @@
     gachaModal.hidden = true;
     freeMode = false;
     var fm2 = document.getElementById("freeMap"); if (fm2) fm2.style.display = "none";
+    if (!raceActive) raceSeed = (Date.now() ^ ((Math.random() * 0x7fffffff) | 0)) >>> 0 || 12345;
     resetRun();
     state = "playing";
     document.body.classList.remove("menu-open", "free-roam");
