@@ -4002,6 +4002,7 @@
     freeManholes = [];
     freePianoKeys = [];
     freeTrampolines = [];
+    freeLighthouseLight = null;
     freeSecrets = { waterfallSwitch: false, sewerUnlocked: false };
     freeZone = "meadow";
     freeSignGroup = null;
@@ -4635,6 +4636,7 @@
       piece(GS.box(2.6, 0.4, 2.6), lStone, 0, 6.2, 0, lg);
       var lLight = piece(GS.ball(0.35, 12), mat(0xfff2a8, { emissive: 0xffd23f, emissiveIntensity: 1.4 }), 0, 6.9, 0, lg);
       lLight.userData.landmarkLight = true;
+      freeLighthouseLight = lLight;
       lg.position.set(0, 0, 0);
       freeWorld.add(lg);
       // no collision obstacle: keep the plaza walkable
@@ -5252,11 +5254,7 @@
 
     // ---- interactive world features ----
     // rotating lighthouse light
-    freeWorld.traverse(function (obj) {
-      if (obj.userData && obj.userData.landmarkLight) {
-        obj.rotation.y += dt * 1.4;
-      }
-    });
+    if (freeLighthouseLight) freeLighthouseLight.rotation.y += dt * 1.4;
 
     // toys: grass/flowers sway when player near
     freeToys.forEach(function (t) {
@@ -7885,6 +7883,7 @@
   var freeManholes = [];
   var freePianoKeys = [];
   var freeTrampolines = [];
+  var freeLighthouseLight = null;
   var freeSecrets = { waterfallSwitch: false, sewerUnlocked: false };
   var freeTime = 0;
   var freeMove = { x: 0, z: 0 };
