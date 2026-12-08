@@ -2432,6 +2432,7 @@
     <p class="auth-note">Summon items, ban or rename accounts.</p>
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
       <button class="btn btn-primary" id="adminSpawnCar" type="button">Spawn Supercar</button>
+      <button class="btn btn-primary" id="adminSpawnPolice" type="button">Spawn Police Car</button>
       <button class="btn btn-primary" id="adminSpawnCoins" type="button">Spawn 10 Coins</button>
       <button class="btn btn-primary" id="adminSpawnRainbow" type="button">Spawn Rainbow River</button>
       <button class="btn btn-primary" id="adminUnlockAll" type="button">Unlock All Characters</button>
@@ -9633,6 +9634,39 @@
     toast("Rainbow river spawned");
   }
 
+  function adminSpawnPoliceCar() {
+    if (freeMode && state === "free" && freeWorld) {
+      toast("Not available in open world");
+      return;
+    }
+    var ri = Math.round(-player.z);
+    var frontIndex = ri + 1;
+    if (!rows.has(frontIndex)) createRow(frontIndex);
+    var row = rows.get(frontIndex);
+    if (!row) { toast("No row here"); return; }
+    if (row.type !== "road") {
+      while (row.group.children.length) row.group.remove(row.group.children[0]);
+      row.type = "road";
+      row.cars = [];
+      row.logs = [];
+      row.lilies = [];
+      row.train = null;
+      row.supercar = null;
+      row.lights = [];
+      row.blocked = new Set();
+      row.coin = null;
+      buildRoad(row);
+    }
+    var pmesh = buildPoliceCar(2.0, 1);
+    var scX = player.x;
+    pmesh.position.set(scX, 0, 0);
+    row.group.add(pmesh);
+    row.cars.push({ x: scX, len: 2.0, dir: 1, speed: 12, mesh: pmesh, music: false, siren: true, audio: null, notePhase: 0, police: true });
+    // flash
+    spawnPoliceFlash(row, scX);
+    toast("Spawned police car");
+  }
+
   function raceRenderRoster() {
     if (!raceRoster) return;
     raceRoster.innerHTML = "";
@@ -11019,6 +11053,10 @@
     var spawnRainbow = document.getElementById("adminSpawnRainbow");
     if (spawnRainbow) spawnRainbow.addEventListener("click", function () {
       adminSpawnRainbowRiver();
+    });
+    var spawnPolice = document.getElementById("adminSpawnPolice");
+    if (spawnPolice) spawnPolice.addEventListener("click", function () {
+      adminSpawnPoliceCar();
     });
     var spawnCoins = document.getElementById("adminSpawnCoins");
     if (spawnCoins) spawnCoins.addEventListener("click", function () {
