@@ -2505,6 +2505,7 @@
 
   <div class="toast" id="toast"></div>
   <canvas id="freeMap" width="180" height="180" style="position:fixed;left:12px;bottom:12px;border-radius:12px;background:rgba(255,255,255,0.75);box-shadow:0 4px 14px rgba(0,0,0,.2);z-index:40;display:none;"></canvas>
+<div id="shipHint" style="position:fixed;bottom:60px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.7);color:#fff;padding:8px 16px;border-radius:8px;z-index:50;display:none;font-size:14px;"></div>
 
 <script src="three.min.js"></script>
 <script src="peerjs.min.js"></script>
@@ -3969,7 +3970,7 @@
     if (!freeMode || state !== "free" || !player.alive) return;
     if (!freeShip) { toast("No spaceship nearby"); return; }
     var sd = Math.hypot(player.x - freeShip.x, player.z - freeShip.z);
-    if (sd > 2.5) { toast("Move closer to the spaceship"); return; }
+    if (sd > 3.5) { toast("Move closer to the spaceship"); return; }
     if (freeShip.cooldown > 0) return;
     freeShip.cooldown = 5;
     if (coins < 20) { toast("Need 20 coins"); return; }
@@ -4601,7 +4602,7 @@
       sg.rotation.y = Math.PI / 4;
       freeWorld.add(sg);
       freeShip = { x: 18, z: 18, cooldown: 0, group: sg, isReturn: false, prompted: false };
-      freeObstacles.push({ x: 18, z: 18, r: 2.0, kind: "ship" });
+      freeObstacles.push({ x: 18, z: 18, r: 1.5, kind: "ship" });
     })();
 
     loadFreeSigns();
@@ -4694,10 +4695,11 @@
         var ra = ri * Math.PI / 2;
         piece(GS.ball(0.06, 6), mat(0x39ff14, { emissive: 0x39ff14, emissiveIntensity: 2 }), Math.cos(ra) * 1.0, 1.2, Math.sin(ra) * 0.5, sg);
       }
-      sg.position.set(0, 0, 0);
+      sg.position.set(12, 0, 12);
       sg.rotation.y = Math.PI;
       freeWorld.add(sg);
-      freeShip = { x: 0, z: 0, cooldown: 0, group: sg, isReturn: true, prompted: false };
+      freeShip = { x: 12, z: 12, cooldown: 0, group: sg, isReturn: true, prompted: false };
+      freeObstacles.push({ x: 12, z: 12, r: 1.5, kind: "ship" });
     })();
     // alien monolith
     var mono = new THREE.Mesh(GS.box(0.6, 2.4, 0.6), mat(0x39ff14, { emissive: 0x39ff14, emissiveIntensity: 0.6 }));
@@ -4996,10 +4998,15 @@
     }
 
     // spaceship proximity prompt
+    var shipHint = document.getElementById("shipHint");
     if (freeShip) {
       if (freeShip.cooldown > 0) freeShip.cooldown -= dt;
       var sd = Math.hypot(player.x - freeShip.x, player.z - freeShip.z);
-      if (sd < 2.5) {
+      if (sd < 3.5) {
+        if (shipHint) {
+          shipHint.style.display = "block";
+          shipHint.textContent = (coins >= 20 ? "E: Ride to " + (freeShip.isReturn ? "Open World" : "Moon") + " (20 coins)" : "Need 20 coins to ride");
+        }
         if (!freeShip.prompted) {
           freeShip.prompted = true;
           if (coins >= 20) toast("Press E to ride to " + (freeShip.isReturn ? "Open World" : "Moon") + " (20 coins)");
@@ -5007,7 +5014,10 @@
         }
       } else {
         freeShip.prompted = false;
+        if (shipHint) shipHint.style.display = "none";
       }
+    } else {
+      if (shipHint) shipHint.style.display = "none";
     }
     // alien unlock on moon (monolith)
     if (moonMode && !alienUnlocked && Math.hypot(player.x - 0, player.z - 40) < 2.5) {
@@ -7626,6 +7636,7 @@
     closeGachaModal();
     freeMode = false;
     var fm3 = document.getElementById("freeMap"); if (fm3) fm3.style.display = "none";
+    var sh = document.getElementById("shipHint"); if (sh) sh.style.display = "none";
     resetRun();
     state = "menu";
     menuPose();
