@@ -2122,6 +2122,7 @@
       <button class="icon-btn" id="charBtn" type="button" title="Characters" aria-label="Characters">
         <img id="charBtnImg" alt="" />
       </button>
+      <button class="icon-btn" id="muteBtn" type="button" title="Mute" aria-label="Mute">🔊</button>
       <button class="icon-btn menu-btn" id="menuBtn" type="button" title="Menu" aria-label="Menu">
         <span></span><span></span><span></span>
       </button>
@@ -8127,6 +8128,55 @@
   }
 
   var audioCtx = null;
+  var muted = (lsGet("crossy.muted", "0") === "1");
+  var bgmTimer = null;
+  var bgmStep = 0;
+  var bgmMelody = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 261.63, 196.0, 261.63, 329.63, 392.0, 523.25, 659.25, 523.25, 392.0, 329.63];
+  var bgmBass = [130.81, 130.81, 196.0, 196.0, 164.81, 164.81, 130.81, 98.0];
+  function isMuted() { return muted; }
+  function updateMuteBtn() {
+    var b = document.getElementById("muteBtn");
+    if (b) b.textContent = muted ? "🔇" : "🔊";
+  }
+  function startBGM() {
+    if (bgmTimer) return;
+    bgmTimer = setInterval(function () {
+      if (muted) return;
+      var ctx = ensureAudio(); if (!ctx) return;
+      var freq = bgmMelody[bgmStep % bgmMelody.length];
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      gain.gain.value = 0.05;
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.17);
+      osc.stop(ctx.currentTime + 0.19);
+      if (bgmStep % 4 === 0) {
+        var bassFreq = bgmBass[Math.floor(bgmStep / 4) % bgmBass.length];
+        var bosc = ctx.createOscillator();
+        var bgain = ctx.createGain();
+        bosc.type = "square";
+        bosc.frequency.value = bassFreq;
+        bgain.gain.value = 0.03;
+        bosc.connect(bgain); bgain.connect(ctx.destination);
+        bosc.start();
+        bgain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32);
+        bosc.stop(ctx.currentTime + 0.34);
+      }
+      bgmStep++;
+    }, 190);
+  }
+  function stopBGM() {
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  }
+  function setMuted(v) {
+    muted = !!v;
+    lsSet("crossy.muted", muted ? "1" : "0");
+    updateMuteBtn();
+    if (muted) stopBGM(); else startBGM();
+  }
   function ensureAudio() {
     if (!audioCtx) {
       try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
@@ -8142,6 +8192,7 @@
     }
   }
   function updateCarAudio(car, row) {
+    if (muted) { stopCarAudio(car); return; }
     var ctx = ensureAudio();
     if (!ctx) return;
     var playerRow = Math.round(-player.z);
@@ -8198,6 +8249,7 @@
   var jumpNoteIdx = 0;
   var jumpScale = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33, 659.25];
   function playJumpNote() {
+    if (muted) return;
     var ctx = ensureAudio(); if (!ctx) return;
     var freq = jumpScale[jumpNoteIdx % jumpScale.length];
     jumpNoteIdx++;
@@ -8212,6 +8264,7 @@
     osc.stop(ctx.currentTime + 0.18);
   }
   function playHorn(approaching, dist) {
+    if (muted) return;
     var ctx = ensureAudio(); if (!ctx) return;
     var osc = ctx.createOscillator();
     var gain = ctx.createGain();
@@ -8226,6 +8279,7 @@
     osc.start(); osc.stop(ctx.currentTime + 0.34);
   }
   function playTrainHorn(dir) {
+    if (muted) return;
     var ctx = ensureAudio(); if (!ctx) return;
     var osc = ctx.createOscillator();
     var gain = ctx.createGain();
@@ -11424,6 +11478,13 @@
     if (playersClose) playersClose.addEventListener("click", closePlayersModal);
     var skinPickerClose = document.getElementById("skinPickerClose");
     if (skinPickerClose) skinPickerClose.addEventListener("click", closeSkinPicker);
+
+    var muteBtnEl = document.getElementById("muteBtn");
+    if (muteBtnEl) muteBtnEl.addEventListener("click", function () { setMuted(!muted); });
+    updateMuteBtn();
+    function tryStartBGM() { startBGM(); document.removeEventListener("click", tryStartBGM); document.removeEventListener("keydown", tryStartBGM); }
+    document.addEventListener("click", tryStartBGM);
+    document.addEventListener("keydown", tryStartBGM);
   })();
 
   // selected player for give-skin flow
