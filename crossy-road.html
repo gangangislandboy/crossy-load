@@ -2621,7 +2621,7 @@
   }
 
   var account = null;
-  var isAdmin = lsGet("crossy.adminGuest", "") === "1";
+    var isAdmin = false;
   var authMode = "signin";
   var livePeer = null;
   var liveViewers = [];
@@ -8489,7 +8489,7 @@
     var user = reg.users[key];
     if (!user) return false;
     account = { key: key, name: user.name };
-    isAdmin = isAdmin || lsGet("crossy.adminGuest", "") === "1" || !!(loadRegistry().users[key] && loadRegistry().users[key].admin);
+    isAdmin = false; refreshAdminStatus(key);
     try { fetch("https://bababoy.stu5040.workers.dev/api/accounts/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key, name: user.name }) }).catch(function () {}); } catch (e) {}
     var data = loadProfileFor(key);
     if (!data) {
@@ -8537,7 +8537,7 @@
           body: JSON.stringify({ key: key, name: name })
         }).catch(function () {});
       } catch (e) {}
-      isAdmin = isAdmin || lsGet("crossy.adminGuest", "") === "1";
+      isAdmin = false; refreshAdminStatus(key);
       var data = buildProfile();
       saveProfileFor(key, data);
       lsSet(SESSION_KEY, key);
@@ -8628,7 +8628,7 @@
     var key = lsGet(SESSION_KEY, "");
     if (key && reg.users[key]) {
       account = { key: key, name: reg.users[key].name };
-      isAdmin = isAdmin || lsGet("crossy.adminGuest", "") === "1" || !!(reg.users[key] && reg.users[key].admin);
+      isAdmin = false; refreshAdminStatus(key);
       try { fetch("https://bababoy.stu5040.workers.dev/api/accounts/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key, name: reg.users[key].name }) }).catch(function () {}); } catch (e) {}
       var data = loadProfileFor(key);
       if (data) applyProfileData(data);
@@ -8639,6 +8639,32 @@
       applyProfileData(loadGuestData());
       showAuth(Object.keys(reg.users).length ? "signin" : "create");
     }
+  }
+
+  // ---------------------------------------------------------------
+  // admin status (server-authoritative)
+  // ---------------------------------------------------------------
+  function refreshAdminStatus(key) {
+    if (!key) { isAdmin = false; updateAccountChip(); return; }
+    try {
+      fetch("https://bababoy.stu5040.workers.dev/api/admin/status?key=" + encodeURIComponent(key))
+        .then(function (r) { return r.json(); })
+        .then(function (d) { isAdmin = !!(d && d.admin); updateAccountChip(); try { refreshProfileUI(); } catch (e) {} })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  function claimAdmin(secret) {
+    if (!account) { toast("Sign in first"); return; }
+    try {
+      fetch("https://bababoy.stu5040.workers.dev/api/admin/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: account.key, secret: secret })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.admin) { isAdmin = true; updateAccountChip(); try { refreshProfileUI(); } catch (e) {} toast("Admin granted"); openAdmin(); }
+        else toast("Invalid secret");
+      }).catch(function () { toast("Failed"); });
+    } catch (e) { toast("Failed"); }
   }
 
   // ---------------------------------------------------------------
@@ -11065,22 +11091,14 @@
       else toast("Admin only");
       updateAccountChip();
     }
+    if (e.altKey && e.shiftKey && (e.key === "a" || e.key === "A")) {
+      e.preventDefault();
+      var s = window.prompt("Enter admin secret:");
+      if (s) claimAdmin(s);
+    }
   });
 
-  // global konami-style admin trigger: type aura / shoebill anywhere
-  (function () {
-    var buf = "";
-    document.addEventListener("keydown", function (e) {
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-      if (!e.key || e.key.length !== 1) return;
-      buf = (buf + e.key.toLowerCase()).slice(-20);
-      if (buf.indexOf("aurashoebill") !== -1 || buf.indexOf("aura") !== -1 || buf.indexOf("shoebill") !== -1) {
-        buf = "";
-        // Admin acquisition disabled; only existing admins can open.
-        if (isAdmin) openAdmin();
-      }
-    });
-  })();
+  // Admin acquisition is server-authoritative only (no client-side triggers).
 
   worldBtn.addEventListener("click", openWorldModal);
   closeWorldBtn.addEventListener("click", closeWorldModal);
