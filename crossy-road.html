@@ -3998,6 +3998,7 @@
     freeStep.t = 0;
     freeStep.fromX = player.x;
     freeStep.fromZ = player.z;
+    playJumpNote();
     freeStep.toX = nx;
     freeStep.toZ = nz;
     player.targetYaw = Math.atan2(-dx, -dz);
@@ -4030,6 +4031,7 @@
     freeStep.t = 0;
     freeStep.fromX = player.x;
     freeStep.fromZ = player.z;
+    playJumpNote();
     freeStep.toX = player.x;
     freeStep.toZ = player.z;
     freeStep.gap = FREE_STEP_GAP;
@@ -4559,9 +4561,9 @@
     freeCoinAt(-4.4, -6.2);
     freeCoinAt(0.4, -8.4);
     freeCoinAt(4.8, -9.8);
-    for (var c = 0; c < 30; c++) {
+    for (var c = 0; c < 55; c++) {
       var ca = Math.random() * Math.PI * 2;
-      var cd = 12 + Math.random() * 52;
+      var cd = 10 + Math.random() * 70;
       freeCoinAt(Math.cos(ca) * cd, Math.sin(ca) * cd);
     }
 
@@ -4572,9 +4574,9 @@
     freePortalAt(-120, -120, 120, 120);
 
     // secret boxes scattered
-    for (var bx = 0; bx < 8; bx++) {
+    for (var bx = 0; bx < 16; bx++) {
       var ba = Math.random() * Math.PI * 2;
-      var bd = 30 + Math.random() * 100;
+      var bd = 20 + Math.random() * 110;
       freeBoxAt(Math.cos(ba) * bd, Math.sin(ba) * bd);
     }
 
@@ -4594,6 +4596,24 @@
       }
       freeCoinAt(ix, iz);
       freeObstacles.push({ x: ix, z: iz, r: 9.5, kind: "island" });
+    })();
+
+    // extra treasure islands
+    (function () {
+      var spots = [{ x: -95, z: 40 }, { x: 80, z: -100 }, { x: -60, z: -110 }];
+      spots.forEach(function (sp) {
+        var ix = sp.x, iz = sp.z;
+        var plat = new THREE.Mesh(new THREE.CylinderGeometry(6, 7, 1.2, 20), new THREE.MeshStandardMaterial({ color: 0xc9a6ff, roughness: 0.85 }));
+        plat.position.set(ix, 0.6, iz);
+        plat.receiveShadow = true; plat.castShadow = true;
+        freeWorld.add(plat);
+        for (var ci = 0; ci < 6; ci++) {
+          var ca2 = (ci / 6) * Math.PI * 2;
+          freeCoinAt(ix + Math.cos(ca2) * 3.5, iz + Math.sin(ca2) * 3.5);
+        }
+        freeCoinAt(ix, iz);
+        freeObstacles.push({ x: ix, z: iz, r: 7.5, kind: "island" });
+      });
     })();
 
     // spaceship to the moon (high quality)
@@ -7280,6 +7300,7 @@
     player.ride = null;
     player.targetYaw = Math.atan2(-dx, -dz);
     shake = Math.max(shake, 0.04);
+    playJumpNote();
     spawnBurst(player.x, 0.06, player.z, [0xeaf4dc, 0xffffff, 0xd7e8c2], 3, 0.7, 0.045);
   }
 
@@ -7939,6 +7960,7 @@
         tr.x = -tr.dir * 22;
         tr.mesh.visible = true;
         tr.mesh.position.x = tr.x;
+        playTrainHorn(tr.dir);
       }
     } else {
       tr.x += tr.dir * 18 * dt;
@@ -8020,6 +8042,50 @@
     flashList.push({ mesh: flash, row: row, t: 0, dur: 0.5 });
   }
 
+  var jumpNoteIdx = 0;
+  var jumpScale = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25, 587.33, 659.25];
+  function playJumpNote() {
+    var ctx = ensureAudio(); if (!ctx) return;
+    var freq = jumpScale[jumpNoteIdx % jumpScale.length];
+    jumpNoteIdx++;
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.value = freq;
+    gain.gain.value = 0.09;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+    osc.stop(ctx.currentTime + 0.18);
+  }
+  function playHorn(approaching, dist) {
+    var ctx = ensureAudio(); if (!ctx) return;
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = "sawtooth";
+    var base = approaching ? 300 : 200;
+    var freq = base + (6 - Math.min(6, dist)) * 18;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.85, ctx.currentTime + 0.28);
+    gain.gain.value = 0.07;
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.34);
+  }
+  function playTrainHorn(dir) {
+    var ctx = ensureAudio(); if (!ctx) return;
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(dir > 0 ? 180 : 160, ctx.currentTime);
+    osc.frequency.setValueAtTime(dir > 0 ? 240 : 220, ctx.currentTime + 0.18);
+    osc.frequency.setValueAtTime(dir > 0 ? 180 : 160, ctx.currentTime + 0.4);
+    gain.gain.value = 0.1;
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.72);
+  }
+
   function updateWorld(dt) {
     worldTime += dt;
     // update road flashes
@@ -8065,6 +8131,16 @@
           if (car.dir > 0 && car.x - car.len / 2 > LANE_SPAN / 2) car.x -= LANE_SPAN;
           if (car.dir < 0 && car.x + car.len / 2 < -LANE_SPAN / 2) car.x += LANE_SPAN;
           car.mesh.position.x = car.x;
+          // car horn with doppler-ish pitch when approaching player
+          if (!car.hornCd) car.hornCd = 0;
+          car.hornCd = Math.max(0, car.hornCd - dt);
+          if (car.hornCd <= 0 && row.index === Math.round(-player.z) && state === "playing") {
+            var approaching = (car.dir > 0 && car.x < player.x && player.x - car.x < 6) || (car.dir < 0 && car.x > player.x && car.x - player.x < 6);
+            if (approaching) {
+              playHorn(true, Math.abs(player.x - car.x));
+              car.hornCd = 3 + Math.random() * 2.5;
+            }
+          }
           if (car.music || car.siren) {
             car.notePhase += dt * 3;
             if (car.music) {
