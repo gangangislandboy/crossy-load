@@ -3996,6 +3996,13 @@
     freePortals = [];
     freeBoxes = [];
     freeSigns = [];
+    freeToys = [];
+    freeLamps = [];
+    freeBalls = [];
+    freeManholes = [];
+    freePianoKeys = [];
+    freeTrampolines = [];
+    freeSecrets = { waterfallSwitch: false, sewerUnlocked: false };
     freeZone = "meadow";
     freeSignGroup = null;
   }
@@ -4063,6 +4070,27 @@
 
   function freeJump() {
     if (!freeMode || state !== "free" || !player.alive || freeStep.active) return;
+    // manhole double-jump warp
+    var mh = null, mhd = 0.85;
+    for (var mi = 0; mi < freeManholes.length; mi++) {
+      var m = freeManholes[mi];
+      var d = Math.hypot(player.x - m.x, player.z - m.z);
+      if (d < mhd) { mhd = d; mh = m; }
+    }
+    if (mh) {
+      if (performance.now() - mh.lastJumpAt > 2000) mh.jumpCount = 0;
+      mh.lastJumpAt = performance.now();
+      mh.jumpCount++;
+      if (mh.jumpCount >= 2) {
+        mh.jumpCount = 0;
+        var sewerMh = null;
+        for (var si = 0; si < freeManholes.length; si++) { if (freeManholes[si].id === 99) sewerMh = freeManholes[si]; }
+        var dest = (mh.id === 99) ? freeManholes[0] : (sewerMh || freeManholes[0]);
+        player.x = dest.x; player.z = dest.z;
+        toast(mh.id === 99 ? "Back to surface" : "Sewer tunnel");
+        spawnBurst(player.x, 0.6, player.z, [0x66ff99, 0xffffff, 0x9c6bff], 16, 2.4, 0.07);
+      }
+    }
     freeStep.active = true;
     freeStep.t = 0;
     freeStep.jump = true;
@@ -4084,6 +4112,7 @@
     player.hopH = 0;
     freeStep.active = false;
     freeStep.jump = false;
+    freeStep.trampoline = false;
     freeStep.t = 0;
     freeStep.gap = FREE_STEP_GAP;
     spawnBurst(player.x, 0.06, player.z, [0xeaf4dc, 0xffffff, 0xd7e8c2], 2, 0.45, 0.035);
@@ -4415,10 +4444,11 @@
         var a = (i / 6) * Math.PI / 2 + Math.PI / 8; // NE quadrant (lava)
         lavaRock(Math.cos(a) * D, Math.sin(a) * D);
       }
-      for (var i = 0; i < 5; i++) {
-        var a = Math.PI / 2 + (i / 5) * Math.PI / 2 + Math.PI / 8; // NW (snow)
+      for (var i = 0; i < 14; i++) {
+        var a = Math.PI / 2 + (i / 14) * Math.PI / 2 + Math.PI / 8; // NW (snow)
         snowman(Math.cos(a) * D, Math.sin(a) * D);
         pine(Math.cos(a) * D + 4, Math.sin(a) * D - 3);
+        if (i % 2 === 0) snowman(Math.cos(a) * (D - 6), Math.sin(a) * (D - 6) + 2);
       }
       for (var i = 0; i < 8; i++) {
         var a = Math.PI + (i / 8) * Math.PI / 2 + Math.PI / 8; // SW (desert)
@@ -4496,9 +4526,9 @@
       }
 
       // snowmen cluster in snow quadrant (extra)
-      for (var si = 0; si < 4; si++) {
-        var sa = Math.PI / 2 + (si / 4) * Math.PI / 2 + 0.3;
-        var sd = 80 + Math.random() * 20;
+      for (var si = 0; si < 12; si++) {
+        var sa = Math.PI / 2 + (si / 12) * Math.PI / 2 + 0.3;
+        var sd = 70 + Math.random() * 30;
         var sx = Math.cos(sa) * sd, sz = Math.sin(sa) * sd;
         snowman(sx, sz);
       }
@@ -4593,6 +4623,198 @@
         var flame = piece(GS.cone(0.18, 0.45, 8), mat(0xff7a1a, { emissive: 0xff5500, emissiveIntensity: 1.2 }), 0, 0.35, 0, cg);
         cg.position.set(cx2, 0, cz2);
         freeWorld.add(cg);
+      }
+    })();
+
+    // ---- extra landmarks / biomes / secrets / toys / playground ----
+    (function () {
+      // central lighthouse / clocktower with rotating light
+      var lg = new THREE.Group();
+      var lStone = mat(0xc9c2b0);
+      piece(GS.cyl(0.9, 1.1, 6.0, 12), lStone, 0, 3.0, 0, lg);
+      piece(GS.box(2.6, 0.4, 2.6), lStone, 0, 6.2, 0, lg);
+      var lLight = piece(GS.ball(0.35, 12), mat(0xfff2a8, { emissive: 0xffd23f, emissiveIntensity: 1.4 }), 0, 6.9, 0, lg);
+      lLight.userData.landmarkLight = true;
+      lg.position.set(0, 0, 0);
+      freeWorld.add(lg);
+      // no collision obstacle: keep the plaza walkable
+
+      // giant snow crystal tower (north-west)
+      var sg = new THREE.Group();
+      for (var i = 0; i < 5; i++) {
+        piece(GS.cyl(0.35 - i * 0.05, 0.45 - i * 0.05, 1.6, 8), mat(0xdff4ff, { transparent: true, opacity: 0.85, emissive: 0x88ccff, emissiveIntensity: 0.3 }), 0, i * 1.5, 0, sg);
+      }
+      var crystal = piece(GS.ball(0.6, 12), mat(0xffffff, { transparent: true, opacity: 0.7, emissive: 0xaaddff, emissiveIntensity: 0.6 }), 0, 8.2, 0, sg);
+      crystal.scale.set(1, 1.6, 1);
+      sg.position.set(-95, 0, 95);
+      freeWorld.add(sg);
+      freeObstacles.push({ x: -95, z: 95, r: 1.4, kind: "crystaltower" });
+
+      // giant golden pyramid (south)
+      var pg = new THREE.Group();
+      piece(GS.cone(8, 10, 4), mat(0xffd23f, { metalness: 0.4, roughness: 0.4 }), 0, 5, 0, pg);
+      pg.position.set(0, 0, -110);
+      freeWorld.add(pg);
+      freeObstacles.push({ x: 0, z: -110, r: 8.5, kind: "pyramid" });
+
+      // giant volcano (north-east)
+      var vg = new THREE.Group();
+      piece(GS.cyl(9, 12, 7, 12), mat(0x3a2a2a), 0, 3.5, 0, vg);
+      piece(GS.cyl(4, 4, 1.2, 12), mat(0xff5500, { emissive: 0xff3300, emissiveIntensity: 1.2 }), 0, 7.2, 0, vg);
+      vg.position.set(95, 0, 95);
+      freeWorld.add(vg);
+      freeObstacles.push({ x: 95, z: 95, r: 10, kind: "volcano" });
+
+      // extra desert pyramids
+      function smallPyramid(x, z, color) {
+        var g = new THREE.Group();
+        piece(GS.cone(2.5, 3.5, 4), mat(color || 0xd9c89a), 0, 1.75, 0, g);
+        g.position.set(x, 0, z);
+        freeWorld.add(g);
+        freeObstacles.push({ x: x, z: z, r: 2.8, kind: "pyramid" });
+      }
+      smallPyramid(80, -90, 0xd9c89a);
+      smallPyramid(100, -75, 0xc9b88a);
+      smallPyramid(60, -105, 0xe8d8a8);
+
+      // desert secret treasure room behind a different-colored wall
+      (function () {
+        var rx = 108, rz = -108;
+        var wallMat = mat(0x9b5cff); // different color = passable secret wall
+        var wall = new THREE.Mesh(GS.box(2.4, 2.0, 0.25), wallMat);
+        wall.position.set(rx, 1.0, rz + 2.5);
+        freeWorld.add(wall); // no obstacle -> passable
+        // room floor
+        var floor = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), mat(0xe8d4a8));
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.set(rx, 0.01, rz);
+        freeWorld.add(floor);
+        freeCoinAt(rx, rz);
+        freeCoinAt(rx + 1, rz + 1);
+        freeCoinAt(rx - 1, rz - 1);
+        freeCoinAt(rx + 1, rz - 1);
+        freeCoinAt(rx - 1, rz + 1);
+      })();
+
+      // waterfall + secret cave near pond
+      (function () {
+        var wx = 17.6, wz = -24;
+        var waterSheet = new THREE.Mesh(GS.box(3.2, 4.0, 0.2), mat(0x6ec6ff, { transparent: true, opacity: 0.55 }));
+        waterSheet.position.set(wx, 2.0, wz);
+        freeWorld.add(waterSheet);
+        // cave floor behind waterfall
+        var caveFloor = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), mat(0x6a6a6a));
+        caveFloor.rotation.x = -Math.PI / 2;
+        caveFloor.position.set(wx, 0.01, wz - 4);
+        freeWorld.add(caveFloor);
+        // golden coin pile
+        for (var ci = 0; ci < 8; ci++) freeCoinAt(wx + (Math.random() - 0.5) * 2.5, wz - 4 + (Math.random() - 0.5) * 2.5);
+        // secret switch
+        var sw = new THREE.Mesh(GS.box(0.6, 0.12, 0.6), mat(0xffd23f, { emissive: 0xaa8800, emissiveIntensity: 0.4 }));
+        sw.position.set(wx, 0.06, wz - 6);
+        freeWorld.add(sw);
+        freeSecrets.waterfallSwitchMesh = sw;
+        freeSecrets.waterfallSwitchPos = { x: wx, z: wz - 6 };
+      })();
+
+      // manholes
+      function addManhole(x, z, id) {
+        var g = new THREE.Group();
+        piece(GS.cyl(0.5, 0.5, 0.1, 12), mat(0x555555), 0, 0.05, 0, g);
+        var cover = piece(GS.cyl(0.45, 0.45, 0.06, 12), mat(0x777777), 0, 0.12, 0, g);
+        cover.userData.manhole = true;
+        g.position.set(x, 0, z);
+        freeWorld.add(g);
+        freeManholes.push({ x: x, z: z, id: id, cover: cover, jumpCount: 0, lastJumpAt: 0 });
+      }
+      addManhole(30, 30, 0);
+      addManhole(-40, 20, 1);
+      addManhole(20, -50, 2);
+      addManhole(-30, -30, 3);
+      // sewer tunnel area
+      (function () {
+        var sx = 130, sz = -130;
+        var sfloor = new THREE.Mesh(new THREE.PlaneGeometry(3, 18), mat(0x2a2a2a));
+        sfloor.rotation.x = -Math.PI / 2;
+        sfloor.position.set(sx, 0.01, sz);
+        freeWorld.add(sfloor);
+        piece(GS.box(0.2, 1.2, 18), mat(0x3a3a3a), sx - 1.5, 0.6, sz, freeWorld);
+        piece(GS.box(0.2, 1.2, 18), mat(0x3a3a3a), sx + 1.5, 0.6, sz, freeWorld);
+        for (var mi = 0; mi < 6; mi++) {
+          var mx = sx + (mi % 2 === 0 ? -0.8 : 0.8);
+          var mz = sz - 8 + mi * 2.5;
+          var mush = piece(GS.cone(0.12, 0.35, 8), mat(0x66ff99, { emissive: 0x33ff66, emissiveIntensity: 0.8 }), mx, 0.17, mz, freeWorld);
+          mush.rotation.x = Math.PI;
+        }
+        for (var ci = 0; ci < 5; ci++) freeCoinAt(sx + (Math.random() - 0.5) * 1.2, sz - 6 + ci * 2.5);
+        addManhole(sx, sz + 9, 99);
+      })();
+
+      // hidden forest path + secret clearing
+      (function () {
+        for (var ti = 0; ti < 8; ti++) {
+          freeDecorAt(-62, 50 + ti * 2, "tree");
+          freeDecorAt(-58, 50 + ti * 2, "tree");
+        }
+        freeCoinAt(-60, 66);
+        freeCoinAt(-60, 68);
+      })();
+
+      // toys: grass patches
+      for (var gi = 0; gi < 24; gi++) {
+        var gx = (Math.random() - 0.5) * 40;
+        var gz = (Math.random() - 0.5) * 40;
+        var grass = new THREE.Mesh(GS.cone(0.15, 0.35, 6), mat(0x5fcf5f));
+        grass.position.set(gx, 0.17, gz);
+        freeWorld.add(grass);
+        freeToys.push({ mesh: grass, type: "grass", baseRot: 0, phase: Math.random() * Math.PI * 2, x: gx, z: gz });
+      }
+      // toys: flowers
+      for (var fi = 0; fi < 18; fi++) {
+        var fx = (Math.random() - 0.5) * 40;
+        var fz = (Math.random() - 0.5) * 40;
+        var flower = new THREE.Mesh(GS.ball(0.12, 8), mat(0xff66aa));
+        flower.position.set(fx, 0.12, fz);
+        freeWorld.add(flower);
+        freeToys.push({ mesh: flower, type: "flower", baseRot: 0, phase: Math.random() * Math.PI * 2, x: fx, z: fz });
+      }
+      // toys: lampposts
+      for (var li = 0; li < 8; li++) {
+        var la = (li / 8) * Math.PI * 2;
+        var ld = 25;
+        var lx = Math.cos(la) * ld, lz = Math.sin(la) * ld;
+        var lpg = new THREE.Group();
+        piece(GS.cyl(0.06, 0.08, 2.8, 8), mat(0x444444), 0, 1.4, 0, lpg);
+        var bulb = piece(GS.ball(0.18, 8), mat(0xfff2a8, { emissive: 0x000000, emissiveIntensity: 0 }), 0, 2.9, 0, lpg);
+        lpg.position.set(lx, 0, lz);
+        freeWorld.add(lpg);
+        freeLamps.push({ bulb: bulb, x: lx, z: lz });
+      }
+      // toys: beach balls
+      for (var bi = 0; bi < 5; bi++) {
+        var bx = (Math.random() - 0.5) * 60;
+        var bz = (Math.random() - 0.5) * 60;
+        var ball = new THREE.Mesh(GS.ball(0.45, 12), mat(0xff5577));
+        ball.position.set(bx, 0.45, bz);
+        freeWorld.add(ball);
+        freeBalls.push({ mesh: ball, x: bx, z: bz, vx: 0, vz: 0 });
+      }
+
+      // playground: rainbow piano keys
+      var pianoNotes = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 493.88, 523.25];
+      var pianoColors = [0xff0000, 0xff7f00, 0xffff00, 0x00ff00, 0x0000ff, 0x4b0082, 0x8b00ff, 0xff66aa];
+      for (var ki = 0; ki < 8; ki++) {
+        var key = new THREE.Mesh(GS.box(0.9, 0.12, 0.9), mat(pianoColors[ki]));
+        key.position.set(6 + ki * 1.0, 0.06, 6);
+        freeWorld.add(key);
+        freePianoKeys.push({ mesh: key, x: 6 + ki * 1.0, z: 6, freq: pianoNotes[ki], cooldown: 0 });
+      }
+      // playground: trampolines
+      for (var tri = 0; tri < 3; tri++) {
+        var tp = new THREE.Mesh(GS.cyl(1.1, 1.1, 0.18, 16), mat(0x3aa0ff));
+        tp.position.set(-6 + tri * 3, 0.09, -6);
+        freeWorld.add(tp);
+        freeTrampolines.push({ mesh: tp, x: -6 + tri * 3, z: -6 });
       }
     })();
 
@@ -5003,7 +5225,7 @@
       var ease = p * p * (3 - 2 * p);
       player.x = freeStep.fromX + (freeStep.toX - freeStep.fromX) * ease;
       player.z = freeStep.fromZ + (freeStep.toZ - freeStep.fromZ) * ease;
-      player.hopH = (freeZone === "snow") ? 0 : (freeStep.jump ? Math.sin(p * Math.PI) * 0.5 : Math.sin(p * Math.PI) * 0.11);
+      player.hopH = (freeZone === "snow") ? 0 : (freeStep.trampoline ? Math.sin(p * Math.PI) * 1.35 : (freeStep.jump ? Math.sin(p * Math.PI) * 0.5 : Math.sin(p * Math.PI) * 0.11));
       if (p >= 1) finishFreeStep();
     } else {
       if (freeStep.gap > 0) freeStep.gap = Math.max(0, freeStep.gap - dt);
@@ -5026,6 +5248,97 @@
       signRead.hidden = false;
     } else {
       signRead.hidden = true;
+    }
+
+    // ---- interactive world features ----
+    // rotating lighthouse light
+    freeWorld.traverse(function (obj) {
+      if (obj.userData && obj.userData.landmarkLight) {
+        obj.rotation.y += dt * 1.4;
+      }
+    });
+
+    // toys: grass/flowers sway when player near
+    freeToys.forEach(function (t) {
+      var d = Math.hypot(player.x - t.x, player.z - t.z);
+      if (d < 4) {
+        t.mesh.rotation.z = Math.sin(freeTime * 6 + t.phase) * 0.25 * (1 - d / 4);
+        t.mesh.rotation.x = Math.cos(freeTime * 5 + t.phase) * 0.12 * (1 - d / 4);
+      } else {
+        t.mesh.rotation.z *= 0.9;
+        t.mesh.rotation.x *= 0.9;
+      }
+    });
+
+    // toys: lampposts light up when near
+    freeLamps.forEach(function (lamp) {
+      var d = Math.hypot(player.x - lamp.x, player.z - lamp.z);
+      var on = d < 5;
+      if (lamp.bulb.material.emissive) {
+        lamp.bulb.material.emissive.setHex(on ? 0xffd23f : 0x000000);
+        lamp.bulb.material.emissiveIntensity = on ? 1.4 : 0;
+      }
+    });
+
+    // toys: beach balls roll away when player near
+    freeBalls.forEach(function (b) {
+      var d = Math.hypot(player.x - b.x, player.z - b.z);
+      if (d < 1.4) {
+        var ang = Math.atan2(b.z - player.z, b.x - player.x);
+        b.vx += Math.cos(ang) * dt * 8;
+        b.vz += Math.sin(ang) * dt * 8;
+      }
+      b.vx *= 0.92; b.vz *= 0.92;
+      b.x += b.vx * dt; b.z += b.vz * dt;
+      b.mesh.position.x = b.x; b.mesh.position.z = b.z;
+      b.mesh.rotation.x += b.vz * dt * 2;
+      b.mesh.rotation.z -= b.vx * dt * 2;
+    });
+
+    // playground: piano keys
+    freePianoKeys.forEach(function (k) {
+      if (k.cooldown > 0) k.cooldown -= dt;
+      var d = Math.hypot(player.x - k.x, player.z - k.z);
+      if (d < 0.65 && k.cooldown <= 0) {
+        k.cooldown = 0.5;
+        playPianoTone(k.freq);
+        k.mesh.position.y = 0.02;
+        setTimeout(function () { k.mesh.position.y = 0.06; }, 120);
+      }
+    });
+
+    // playground: trampolines
+    freeTrampolines.forEach(function (tp) {
+      var d = Math.hypot(player.x - tp.x, player.z - tp.z);
+      if (d < 1.05 && !freeStep.active) {
+        freeStep.active = true;
+        freeStep.t = 0;
+        freeStep.trampoline = true;
+        freeStep.jump = false;
+        freeStep.fromX = player.x; freeStep.fromZ = player.z;
+        freeStep.toX = player.x; freeStep.toZ = player.z;
+        freeStep.gap = FREE_STEP_GAP;
+        playJumpNote();
+        toast("Boing!");
+      }
+    });
+
+    // secret: waterfall switch
+    if (freeSecrets.waterfallSwitchPos && !freeSecrets.waterfallSwitch) {
+      var sp = freeSecrets.waterfallSwitchPos;
+      if (Math.hypot(player.x - sp.x, player.z - sp.z) < 1.2) {
+        freeSecrets.waterfallSwitch = true;
+        if (freeSecrets.waterfallSwitchMesh) {
+          freeSecrets.waterfallSwitchMesh.material.emissive.setHex(0x00ff00);
+          freeSecrets.waterfallSwitchMesh.material.emissiveIntensity = 1.2;
+        }
+        // bridge over pond
+        var br = new THREE.Mesh(GS.box(14, 0.12, 2.2), mat(0x8a5a33));
+        br.position.set(17.6, 0.18, -15.2);
+        br.rotation.y = Math.PI / 4;
+        freeWorld.add(br);
+        toast("Secret bridge unlocked!");
+      }
     }
 
     freeCoins.forEach(function (coin) {
@@ -7566,9 +7879,16 @@
   var alienUnlocked = false;
   var freeCoins = [];
   var freeObstacles = [];
+  var freeToys = [];
+  var freeLamps = [];
+  var freeBalls = [];
+  var freeManholes = [];
+  var freePianoKeys = [];
+  var freeTrampolines = [];
+  var freeSecrets = { waterfallSwitch: false, sewerUnlocked: false };
   var freeTime = 0;
   var freeMove = { x: 0, z: 0 };
-     var freeStep = { active: false, t: 0, gap: 0, fromX: 0, fromZ: 0, toX: 0, toZ: 0, jump: false };
+     var freeStep = { active: false, t: 0, gap: 0, fromX: 0, fromZ: 0, toX: 0, toZ: 0, jump: false, trampoline: false };
   var freeSigns = [];
   var freeFX = [];
   var freeZone = "meadow";
@@ -8472,6 +8792,19 @@
     osc.start();
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
     osc.stop(ctx.currentTime + 0.18);
+  }
+  function playPianoTone(freq) {
+    if (muted) return;
+    var ctx = ensureAudio(); if (!ctx) return;
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    gain.gain.value = 0.12;
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.stop(ctx.currentTime + 0.38);
   }
   function playHorn(approaching, dist) {
     if (muted) return;
