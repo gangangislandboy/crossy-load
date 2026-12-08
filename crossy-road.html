@@ -2658,7 +2658,8 @@
   var raceOver = false;
   var raceAvatars = [];
   var raceSeed = 0;
-  var raceCode = "";
+     var raceCode = "";
+   var raceDirect = false;
   var raceLink = "";
   var raceBestSelf = 0;
   var racePlayers = [];
@@ -9599,7 +9600,7 @@
     }
   }
 
-  function closeRaceModal() { raceModal.hidden = true; }
+     function closeRaceModal() { raceModal.hidden = true; raceDirect = false; applyRaceDirectUI(); }
 
   function openAdmin() {
     var m = document.getElementById("adminModal");
@@ -9721,7 +9722,8 @@
     raceCode = code;
     raceLink = raceLinkFor(code);
     raceCodeEl.textContent = code;
-    raceStatus.textContent = "Creating room...";
+    applyRaceDirectUI();
+    raceStatus.textContent = raceDirect ? "Direct Connect: waiting for nearby players..." : "Creating room...";
 
     var peer;
     try {
@@ -9886,6 +9888,7 @@
     raceCode = code;
     raceLink = raceLinkFor(code);
     raceCodeEl.textContent = code;
+    applyRaceDirectUI();
     raceModal.hidden = false;
     raceShowWait();
     raceStatus.textContent = "Connecting...";
@@ -10311,6 +10314,7 @@
   }
 
   function raceLeave() {
+    raceDirect = false; applyRaceDirectUI();
     raceClearAvatars();
     if (raceHost) raceBroadcast({ t: "over", winner: null, players: racePublicPlayers() });
     else raceSend({ t: "bye" });
@@ -10876,7 +10880,7 @@
   raceModal.addEventListener("click", function (e) {
     if (e.target === raceModal) closeRaceModal();
   });
-  createRaceBtn.addEventListener("click", raceHostStart);
+  createRaceBtn.addEventListener("click", function () { raceDirect = false; raceHostStart(); });
   startRaceBtn.addEventListener("click", function (e) {
     e.preventDefault();
     if (startRaceBtn && startRaceBtn.disabled) {
@@ -10886,6 +10890,7 @@
     raceRequestStart();
   });
   joinRaceBtn.addEventListener("click", function () {
+    raceDirect = false;
     raceJoin(raceCodeInput.value);
   });
 
@@ -10930,23 +10935,35 @@
       raceNearbyList.appendChild(row);
     });
   }
+  function applyRaceDirectUI() {
+    var show = !raceDirect;
+    if (raceCodeEl) raceCodeEl.style.display = show ? "" : "none";
+    if (copyRaceLink) copyRaceLink.style.display = show ? "" : "none";
+    var codeWrap = raceCodeEl ? raceCodeEl.parentElement : null;
+    if (codeWrap) codeWrap.style.display = show ? "" : "none";
+  }
   if (directRaceBtn) {
     directRaceBtn.addEventListener("click", function () {
+      raceDirect = true;
       ensureLobby();
-      if (!lobbyReady && !lobbyHost) {
-        requestLobbyList();
-      }
-      // refresh list
-      setTimeout(function () {
-        var list = (lobbyHost ? lobbyDirectory() : lobbyList.slice()) || [];
+      if (!lobbyReady && !lobbyHost) requestLobbyList();
+      var attempts = 0;
+      var timer = setInterval(function () {
+        attempts++;
+        var list = (lobbyHost ? lobbyDirectory() : (lobbyList || []).slice()) || [];
         list = list.filter(function (e) { return e && e.state === "race" && /^[A-Z0-9]{5,6}$/.test(e.code || ""); });
+        var now = Date.now();
+        list = list.filter(function (e) { return now - (e.ts || 0) < 120000; });
         if (list.length) {
+          clearInterval(timer);
           raceJoin(list[0].code);
-        } else {
-          // no available room: host one so others can join
+        } else if (attempts >= 10) {
+          clearInterval(timer);
           raceHostStart();
+        } else {
+          requestLobbyList();
         }
-      }, 1200);
+      }, 200);
     });
   }
   // refresh nearby list periodically while modal open
