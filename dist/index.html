@@ -11435,6 +11435,15 @@
       });
       row.appendChild(skinB);
 
+      var coinsB = document.createElement("button");
+      coinsB.className = "btn";
+      coinsB.textContent = "Give Coins";
+      coinsB.addEventListener("click", function () {
+        adminSelectedPlayerKey = k;
+        giveCoinsToPlayerPrompt(k);
+      });
+      row.appendChild(coinsB);
+
       var removeSkinB = document.createElement("button");
       removeSkinB.className = "btn";
       removeSkinB.textContent = "Remove Skin";
@@ -11522,6 +11531,50 @@
   function closeSkinPicker() {
     var m = document.getElementById("skinPickerModal");
     if (m) m.hidden = true;
+  }
+  function giveCoinsToPlayerPrompt(key) {
+    var reg = loadRegistry();
+    var name = (reg.users[key] && reg.users[key].name) ? reg.users[key].name : key;
+    var amt = window.prompt("How many coins to give to " + name + "?", "10");
+    if (amt === null) return;
+    amt = parseInt(amt, 10);
+    if (!amt || amt <= 0) { toast("Invalid amount"); return; }
+    giveCoinsToPlayer(key, amt);
+  }
+  function giveCoinsToPlayer(key, amount) {
+    if (!key) { toast("No player selected"); return; }
+    amount = parseInt(amount, 10) || 0;
+    if (amount <= 0) { toast("Invalid amount"); return; }
+    var reg = loadRegistry();
+    var name = (reg.users[key] && reg.users[key].name) ? reg.users[key].name : key;
+    var url = "https://bababoy.stu5040.workers.dev/api/profiles/" + encodeURIComponent(key);
+    fetch(url).then(function (r) { return r.json(); }).then(function (sp) {
+      var serverCoins = (sp && typeof sp.coins === "number") ? sp.coins : 0;
+      serverCoins += amount;
+      var data = loadProfileFor(key);
+      if (data) {
+        data.coins = (typeof data.coins === "number" ? data.coins : 0) + amount;
+        saveProfileFor(key, data);
+      } else {
+        data = { name: name, coins: amount, best: 0, selected: "chicken", unlocked: [], earnedRich: [], records: [], updated: Date.now() };
+        saveProfileFor(key, data);
+      }
+      fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ coins: serverCoins }) }).catch(function () {});
+      if (account && account.key === key) {
+        coins += amount;
+        coinsEl.textContent = coins;
+        panelCoinsEl.textContent = coins;
+        persist();
+        updateHud();
+      }
+      toast("Gave " + amount + " coins to " + name);
+    }).catch(function () {
+      var data = loadProfileFor(key);
+      if (!data) data = { name: name, coins: 0, best: 0, selected: "chicken", unlocked: [], earnedRich: [], records: [], updated: Date.now() };
+      data.coins = (typeof data.coins === "number" ? data.coins : 0) + amount;
+      saveProfileFor(key, data);
+      toast("Gave " + amount + " coins to " + name);
+    });
   }
   function giveSkinToPlayer(key, skinId) {
     if (!key) { toast("No player selected"); return; }
