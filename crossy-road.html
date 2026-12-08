@@ -5466,6 +5466,7 @@
     { id: "alien", name: "Alien", cost: 0, secret: true },
     { id: "thief", name: "Thief", cost: 0, secret: true },
     { id: "tungtung", name: "퉁퉁이", cost: 0, secret: true },
+    { id: "zombiechicken", name: "Zombie Chicken", cost: 0, secret: true },
     { id: "elon", name: "Elon Musk", cost: 0, gacha: false, rarity: "legendary" },
     { id: "maxv", name: "Max Verstappen", cost: 0, gacha: false, rarity: "legendary" },
     { id: "kanye", name: "Kanye West", cost: 0, gacha: false, rarity: "legendary" },
@@ -5599,6 +5600,23 @@
 
     var tail = piece(GS.cone(0.17, 0.3, 8), cream, 0, 0.63, 0.33, g);
     tail.rotation.x = 1.05;
+    return g;
+  }
+
+  function buildZombieChicken() {
+    var g = buildChicken();
+    g.scale.set(1.08, 0.82, 1.12);
+    g.rotation.z = 0.18;
+    g.rotation.x = 0.12;
+    g.traverse(function (o) {
+      if (o && o.material && o.material.color) {
+        var c = o.material.color;
+        // crumple tint: gray-green zombie look
+        c.r = c.r * 0.55 + 0.25;
+        c.g = c.g * 0.6 + 0.3;
+        c.b = c.b * 0.55 + 0.2;
+      }
+    });
     return g;
   }
 
@@ -7136,6 +7154,7 @@
       case "alien": return buildAlien();
       case "thief": return buildThief();
       case "tungtung": return buildTungtung();
+      case "zombiechicken": return buildZombieChicken();
       case "elon": return buildElon();
       case "maxv": return buildMaxv();
       case "kanye": return buildKanye();
@@ -7553,6 +7572,15 @@
   function showTungtungOffer() {
     var m = el("tungtungModal");
     if (m) m.hidden = false;
+  }
+
+  function unlockZombieChicken() {
+    if (!unlocked.has("zombiechicken")) {
+      unlocked.add("zombiechicken");
+      if (typeof persist === "function") persist();
+      showCharacterUnlock("zombiechicken");
+      if (typeof toast === "function") toast("Zombie Chicken unlocked!");
+    }
   }
 
   function showCharacterUnlock(id) {
@@ -8370,6 +8398,56 @@
               }
             }
             updateCarAudio(car, row);
+          }
+        }
+        // prevent cars from passing through each other
+        for (var cci = 0; cci < row.cars.length; cci++) {
+          if (!row.cars[cci].bounceCd) row.cars[cci].bounceCd = 0;
+          row.cars[cci].bounceCd = Math.max(0, row.cars[cci].bounceCd - dt);
+        }
+        for (var cai = 0; cai < row.cars.length; cai++) {
+          for (var cbi = cai + 1; cbi < row.cars.length; cbi++) {
+            var ca = row.cars[cai], cb = row.cars[cbi];
+            var cdx = ca.x - cb.x;
+            if (cdx > LANE_SPAN / 2) cdx -= LANE_SPAN;
+            if (cdx < -LANE_SPAN / 2) cdx += LANE_SPAN;
+            var cdist = Math.abs(cdx);
+            var cmin = (ca.len + cb.len) / 2 + 0.22;
+            if (cdist < cmin) {
+              var cpush = (cmin - cdist) / 2 + 0.02;
+              if (cdx >= 0) { ca.x += cpush; cb.x -= cpush; }
+              else { ca.x -= cpush; cb.x += cpush; }
+              if (ca.x > LANE_SPAN / 2) ca.x -= LANE_SPAN;
+              if (ca.x < -LANE_SPAN / 2) ca.x += LANE_SPAN;
+              if (cb.x > LANE_SPAN / 2) cb.x -= LANE_SPAN;
+              if (cb.x < -LANE_SPAN / 2) cb.x += LANE_SPAN;
+              ca.mesh.position.x = ca.x;
+              cb.mesh.position.x = cb.x;
+              if (ca.bounceCd <= 0 && cb.bounceCd <= 0) {
+                if (ca.dir === cb.dir) {
+                  if (ca.dir > 0) {
+                    if (ca.x < cb.x) ca.speed = Math.min(ca.speed, cb.speed);
+                    else cb.speed = Math.min(cb.speed, ca.speed);
+                  } else {
+                    if (ca.x > cb.x) ca.speed = Math.min(ca.speed, cb.speed);
+                    else cb.speed = Math.min(cb.speed, ca.speed);
+                  }
+                } else {
+                  ca.dir *= -1;
+                  cb.dir *= -1;
+                  ca.speed = Math.max(1.2, ca.speed);
+                  cb.speed = Math.max(1.2, cb.speed);
+                  ca.bounceCd = 0.55;
+                  cb.bounceCd = 0.55;
+                  if (Math.random() < 0.005 && !ca.accidentDone) {
+                    ca.accidentDone = true;
+                    cb.accidentDone = true;
+                    spawnBurst((ca.x + cb.x) / 2, 0.6, -row.index, [0xff3b3b, 0xff7a1a, 0xffffff, 0xffd23f], 32, 3.6, 0.1);
+                    unlockZombieChicken();
+                  }
+                }
+              }
+            }
           }
         }
         // move supercar (flashy, slower)
