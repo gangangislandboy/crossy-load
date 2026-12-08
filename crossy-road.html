@@ -7608,6 +7608,11 @@
     }
 
     if (!unlocked.has(id)) {
+      // special characters (rich, rainbow, etc.) cannot be bought with coins
+      if (ch.cost <= 0 || RICH_IDS.indexOf(id) >= 0 || (typeof id === "string" && id.indexOf("_rainbow") === id.length - 8)) {
+        toast(ch.name + " is not for sale");
+        return;
+      }
       if (coins < ch.cost) {
         toast("Need " + ch.cost + " coins");
         return;
