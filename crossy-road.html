@@ -3466,7 +3466,19 @@
     }
   }, 10.6, 1);
 
-  var grassMat = new THREE.MeshStandardMaterial({ color: 0x8ed14f, roughness: 0.95 });
+  var grassTex = makeTexture(64, 64, function (g, w, h) {
+    g.fillStyle = "#7ecb4a";
+    g.fillRect(0, 0, w, h);
+    for (var i = 0; i < 400; i++) {
+      g.fillStyle = Math.random() < 0.5 ? "rgba(40,110,30,0.35)" : "rgba(160,220,90,0.25)";
+      g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
+    }
+    for (var i = 0; i < 60; i++) {
+      g.fillStyle = "rgba(255,255,255,0.06)";
+      g.fillRect(Math.random() * w, Math.random() * h, 3, 1);
+    }
+  }, 12, 1);
+  var grassMat = new THREE.MeshStandardMaterial({ map: grassTex, color: 0x9ed95a, roughness: 0.9 });
   var grassDarkMat = new THREE.MeshStandardMaterial({ color: 0x83c747, roughness: 0.95 });
   var roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.95 });
   var railMat = new THREE.MeshStandardMaterial({ map: railTex, roughness: 0.95 });
@@ -3824,28 +3836,12 @@
     for (var i = 0; i < count; i++) {
       var len = rand(2.8, 3.8);
       var x = -LANE_SPAN / 2 + off + i * gap + rand(-0.6, 0.6);
-      var logMesh = new THREE.Mesh(GS.cyl(0.36, 0.36, len, 16), woodMat);
+      var logMesh = new THREE.Mesh(GS.cyl(0.34, 0.34, len, 12), woodMat);
       logMesh.rotation.z = Math.PI / 2;
       logMesh.position.set(x, -0.2, 0);
       logMesh.castShadow = true;
       logMesh.receiveShadow = true;
       row.group.add(logMesh);
-      // rounded ends
-      var capL = new THREE.Mesh(GS.ball(0.36, 14), woodMat);
-      capL.position.set(x - len / 2, -0.2, 0);
-      capL.castShadow = true;
-      row.group.add(capL);
-      var capR = new THREE.Mesh(GS.ball(0.36, 14), woodMat);
-      capR.position.set(x + len / 2, -0.2, 0);
-      capR.castShadow = true;
-      row.group.add(capR);
-      // bark rings
-      for (var ri = 0; ri < 3; ri++) {
-        var ring = new THREE.Mesh(GS.torus(0.36, 0.025, 6, 16), barkMat);
-        ring.rotation.y = Math.PI / 2;
-        ring.position.set(x + (ri - 1) * (len / 3), -0.2, 0);
-        row.group.add(ring);
-      }
       row.logs.push({ x: x, len: len, dir: dir, speed: speed, mesh: logMesh });
     }
   }
@@ -6622,6 +6618,18 @@
         if (!beatBest) {
           beatBest = true;
           if (best > 0) toast("New best! " + runScore);
+        }
+        // distance-based coin rewards: more coins the further you go
+        var newMilestones = Math.floor(runScore / 10) - Math.floor(best / 10);
+        if (newMilestones > 0) {
+          var reward = newMilestones * 1 + Math.floor(runScore / 50); // bonus for deep runs
+          coins += reward;
+          runCoins += reward;
+          coinsEl.textContent = coins;
+          panelCoinsEl.textContent = coins;
+          persist();
+          updateMenuStats();
+          if (reward > 0) toast("+" + reward + " coins");
         }
         best = runScore;
         bestEl.textContent = best;
