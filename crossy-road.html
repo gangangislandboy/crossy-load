@@ -2453,8 +2453,8 @@
 
 <div class="modal" id="skinPickerModal" hidden>
   <div class="card" style="max-width:520px;">
-    <h2>Give Skin</h2>
-    <p class="auth-note">Choose a skin to grant.</p>
+    <h2 id="skinPickerTitle">Give Skin</h2>
+    <p class="auth-note" id="skinPickerNote">Choose a skin to grant.</p>
     <div id="skinPickerGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;max-height:50vh;overflow:auto;"></div>
     <button class="btn" id="skinPickerClose" type="button" style="margin-top:10px;">Close</button>
   </div>
@@ -3494,7 +3494,8 @@
   }, 10.6, 1);
   var rainbowWaterMat = new THREE.MeshStandardMaterial({ map: rainbowWaterTex, roughness: 0.35, metalness: 0.05 });
   var steelMat = new THREE.MeshStandardMaterial({ color: 0xa9b2bd, metalness: 0.65, roughness: 0.3 });
-  var woodMat = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.9 });
+  var woodMat = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.85 });
+  var barkMat = new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.95 });
   var coinMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: 0.6, roughness: 0.28, emissive: 0xffa000, emissiveIntensity: 0.55 });
 
   // ---------------------------------------------------------------
@@ -3754,8 +3755,8 @@
     var flowerCenter = mat(0xffc93f, { roughness: 0.5 });
     var rippleMat = new THREE.MeshBasicMaterial({ color: 0xc9efff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
     var padShadowMat = new THREE.MeshBasicMaterial({ color: 0x1d5c7a, transparent: true, opacity: 0.2, depthWrite: false });
-    var padCount = 2 + (Math.random() < 0.55 ? 1 : 0);
-    var padGap = padCount === 2 ? 12 : 8.5;
+    var padCount = 3 + (Math.random() < 0.4 ? 1 : 0);
+    var padGap = padCount <= 3 ? 8.5 : 7;
     for (var pi = 0; pi < padCount; pi++) {
       var padX = (pi - (padCount - 1) / 2) * padGap + rand(-1.1, 1.1);
       var padGroup = new THREE.Group();
@@ -3823,12 +3824,28 @@
     for (var i = 0; i < count; i++) {
       var len = rand(2.8, 3.8);
       var x = -LANE_SPAN / 2 + off + i * gap + rand(-0.6, 0.6);
-      var logMesh = new THREE.Mesh(GS.cyl(0.34, 0.34, len, 10), woodMat);
+      var logMesh = new THREE.Mesh(GS.cyl(0.36, 0.36, len, 16), woodMat);
       logMesh.rotation.z = Math.PI / 2;
       logMesh.position.set(x, -0.2, 0);
       logMesh.castShadow = true;
       logMesh.receiveShadow = true;
       row.group.add(logMesh);
+      // rounded ends
+      var capL = new THREE.Mesh(GS.ball(0.36, 14), woodMat);
+      capL.position.set(x - len / 2, -0.2, 0);
+      capL.castShadow = true;
+      row.group.add(capL);
+      var capR = new THREE.Mesh(GS.ball(0.36, 14), woodMat);
+      capR.position.set(x + len / 2, -0.2, 0);
+      capR.castShadow = true;
+      row.group.add(capR);
+      // bark rings
+      for (var ri = 0; ri < 3; ri++) {
+        var ring = new THREE.Mesh(GS.torus(0.36, 0.025, 6, 16), barkMat);
+        ring.rotation.y = Math.PI / 2;
+        ring.position.set(x + (ri - 1) * (len / 3), -0.2, 0);
+        row.group.add(ring);
+      }
       row.logs.push({ x: x, len: len, dir: dir, speed: speed, mesh: logMesh });
     }
   }
@@ -3951,6 +3968,7 @@
   }
 
   function finishFreeStep() {
+    shake = Math.max(shake, 0.04);
     var dx = freeStep.toX - freeStep.fromX;
     var dz = freeStep.toZ - freeStep.fromZ;
     player.x = freeStep.toX;
@@ -6500,6 +6518,7 @@
   }
 
   function land() {
+    shake = Math.max(shake, 0.05);
     player.row = Math.round(-player.z);
     var row = rows.get(player.row);
     if (!row) {
@@ -10163,9 +10182,18 @@
       skinB.textContent = "Give Skin";
       skinB.addEventListener("click", function () {
         adminSelectedPlayerKey = k;
-        openSkinPicker();
+        openSkinPicker("give");
       });
       row.appendChild(skinB);
+
+      var removeSkinB = document.createElement("button");
+      removeSkinB.className = "btn";
+      removeSkinB.textContent = "Remove Skin";
+      removeSkinB.addEventListener("click", function () {
+        adminSelectedPlayerKey = k;
+        openSkinPicker("remove");
+      });
+      row.appendChild(removeSkinB);
 
       var banB = document.createElement("button");
       banB.className = "btn";
@@ -10184,13 +10212,29 @@
     });
   }
 
-  function openSkinPicker() {
+  var skinPickerMode = "give";
+  function openSkinPicker(mode) {
+    skinPickerMode = mode || "give";
     var m = document.getElementById("skinPickerModal");
     if (!m) return;
+    var title = document.getElementById("skinPickerTitle");
+    var note = document.getElementById("skinPickerNote");
+    if (title) title.textContent = (skinPickerMode === "remove") ? "Remove Skin" : "Give Skin";
+    if (note) note.textContent = (skinPickerMode === "remove") ? "Choose a skin to revoke." : "Choose a skin to grant.";
     var grid = document.getElementById("skinPickerGrid");
     if (grid) {
       grid.innerHTML = "";
-      allCharacters().forEach(function (ch) {
+      var reg = loadRegistry();
+      var data = adminSelectedPlayerKey ? loadProfileFor(adminSelectedPlayerKey) : null;
+      var owned = (data && Array.isArray(data.unlocked)) ? data.unlocked.slice() : [];
+      var list = (skinPickerMode === "remove") ? allCharacters().filter(function (ch) { return owned.indexOf(ch.id) !== -1; }) : allCharacters();
+      if (skinPickerMode === "remove" && list.length === 0) {
+        var empty = document.createElement("div");
+        empty.textContent = "No skins to remove.";
+        empty.style.cssText = "grid-column:1/-1;text-align:center;padding:12px;";
+        grid.appendChild(empty);
+      }
+      list.forEach(function (ch) {
         var card = document.createElement("button");
         card.type = "button";
         card.style.cssText = "padding:4px;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:#fff;cursor:pointer;";
@@ -10205,7 +10249,8 @@
         nm.style.cssText = "font-size:11px;text-align:center;margin-top:2px;";
         card.appendChild(nm);
         card.addEventListener("click", function () {
-          giveSkinToPlayer(adminSelectedPlayerKey, ch.id);
+          if (skinPickerMode === "remove") removeSkinFromPlayer(adminSelectedPlayerKey, ch.id);
+          else giveSkinToPlayer(adminSelectedPlayerKey, ch.id);
         });
         grid.appendChild(card);
       });
@@ -10233,6 +10278,28 @@
     toast("Granted " + skinId + " to " + reg.users[key].name);
     if (account && account.key === key) showCharacterUnlock(skinId);
     closeSkinPicker();
+  }
+  function removeSkinFromPlayer(key, skinId) {
+    if (!key) { toast("No player selected"); return; }
+    var reg = loadRegistry();
+    if (!reg.users[key]) { toast("Player not found"); return; }
+    var data = loadProfileFor(key);
+    if (!data || !Array.isArray(data.unlocked)) { toast("No skins to remove"); closeSkinPicker(); return; }
+    var idx = data.unlocked.indexOf(skinId);
+    if (idx === -1) { toast("Player does not have " + skinId); closeSkinPicker(); return; }
+    // keep at least chicken
+    if (skinId === "chicken") { toast("Cannot remove base character"); closeSkinPicker(); return; }
+    data.unlocked.splice(idx, 1);
+    if (data.selected === skinId) data.selected = "chicken";
+    saveProfileFor(key, data);
+    if (account && account.key === key) {
+      unlocked.delete(skinId);
+      if (selected === skinId) selected = "chicken";
+      persist();
+    }
+    toast("Removed " + skinId + " from " + reg.users[key].name);
+    closeSkinPicker();
+    renderPlayersList();
   }
 
   document.addEventListener("keydown", function (e) {
