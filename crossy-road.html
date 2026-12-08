@@ -3963,6 +3963,7 @@
     freeStep.toX = nx;
     freeStep.toZ = nz;
     player.targetYaw = Math.atan2(-dx, -dz);
+    shake = Math.max(shake, 0.03);
     lastMoveAt = performance.now();
     spawnBurst(player.x, 0.05, player.z, [0xeaf4dc, 0xffffff, 0xd7e8c2], 3, 0.6, 0.04);
     return true;
@@ -7166,6 +7167,7 @@
     player.hopping = true;
     player.ride = null;
     player.targetYaw = Math.atan2(-dx, -dz);
+    shake = Math.max(shake, 0.04);
     spawnBurst(player.x, 0.06, player.z, [0xeaf4dc, 0xffffff, 0xd7e8c2], 3, 0.7, 0.045);
   }
 
