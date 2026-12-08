@@ -5148,38 +5148,97 @@
 
   function buildSupercar() {
     var g = new THREE.Group();
-    var gold = mat(0xffd700, { metalness: 0.7, roughness: 0.2, emissive: 0xffc400, emissiveIntensity: 0.55 });
-    var black = mat(0x1a1a1a);
-    var glass = mat(0x88ccff, { transparent: true, opacity: 0.55 });
-    var neon = mat(0xff3bd4, { emissive: 0xff3bd4, emissiveIntensity: 1.0 });
-    // low sleek body
-    piece(GS.box(2.6, 0.3, 0.95, 0), gold, 0, 0.3, 0, g);
-    piece(GS.box(1.6, 0.24, 0.9, 0), gold, 0, 0.5, -0.05, g);
-    piece(GS.box(1.3, 0.2, 0.75, 0), glass, 0.1, 0.64, 0, g);
-    // neon underglow
-    var glow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.95), neon);
+    var gold = mat(0xffd700, { metalness: 0.85, roughness: 0.15, emissive: 0xffc400, emissiveIntensity: 0.45 });
+    var gold2 = mat(0xffe066, { metalness: 0.9, roughness: 0.12 });
+    var black = mat(0x0d0d0d, { metalness: 0.6, roughness: 0.4 });
+    var glass = mat(0x9ad4ff, { transparent: true, opacity: 0.45, metalness: 0.1, roughness: 0.05 });
+    var neon = mat(0xff3bd4, { emissive: 0xff3bd4, emissiveIntensity: 1.4 });
+    var tire = mat(0x111111, { roughness: 0.9 });
+    var rim = mat(0xcccccc, { metalness: 0.9, roughness: 0.2 });
+    var red = mat(0xff2a2a, { emissive: 0xff2a2a, emissiveIntensity: 0.9 });
+    var white = mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.4 });
+
+    // --- lower chassis / underbody ---
+    piece(GS.box(2.9, 0.18, 1.05), black, 0, 0.12, 0, g);
+
+    // --- main body (low, wide) ---
+    piece(GS.box(2.7, 0.32, 0.98), gold, 0, 0.34, 0, g);
+    piece(GS.box(2.3, 0.26, 0.92), gold2, 0, 0.52, 0, g);
+    // front nose taper
+    piece(GS.box(0.9, 0.22, 0.96), gold, 1.15, 0.4, 0, g);
+    piece(GS.box(0.5, 0.16, 0.88), gold2, 1.45, 0.46, 0, g);
+    // rear haunches
+    piece(GS.box(1.0, 0.28, 1.0), gold, -1.15, 0.42, 0, g);
+
+    // --- cabin / cockpit ---
+    piece(GS.box(1.35, 0.26, 0.78), gold, -0.15, 0.72, 0, g);
+    piece(GS.box(1.25, 0.22, 0.72), glass, -0.1, 0.86, 0, g);
+    // windshield slant (thin wedge)
+    piece(GS.box(0.35, 0.2, 0.72), glass, 0.55, 0.74, 0, g);
+
+    // --- side skirts ---
+    piece(GS.box(2.5, 0.1, 1.05), gold2, 0, 0.22, 0, g);
+
+    // --- neon underglow strip (front-to-back) ---
+    var glow = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.98), neon);
     glow.rotation.x = -Math.PI / 2;
-    glow.position.set(0, 0.02, 0);
+    glow.position.set(0, 0.025, 0);
     g.add(glow);
-    // wheels
+    // side neon strips
+    for (var ss = -1; ss <= 1; ss += 2) {
+      var strip = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.06), neon);
+      strip.rotation.y = Math.PI / 2;
+      strip.position.set(0, 0.18, ss * 0.5);
+      g.add(strip);
+    }
+
+    // --- wheels with rims ---
     for (var s = -1; s <= 1; s += 2) {
       for (var a = -1; a <= 1; a += 2) {
-        var w = new THREE.Mesh(GS.cyl(0.16, 0.16, 0.12, 10), black);
+        var w = new THREE.Mesh(GS.cyl(0.19, 0.19, 0.16, 14), tire);
         w.rotation.x = Math.PI / 2;
-        w.position.set(a * 0.9, 0.16, s * 0.38);
+        w.position.set(a * 1.05, 0.19, s * 0.42);
         w.castShadow = true;
         g.add(w);
+        var r = new THREE.Mesh(GS.cyl(0.1, 0.1, 0.17, 10), rim);
+        r.rotation.x = Math.PI / 2;
+        r.position.set(a * 1.05, 0.19, s * 0.42);
+        g.add(r);
       }
     }
-    // spoiler
-    piece(GS.box(0.14, 0.2, 0.9, 0), gold, -1.2, 0.54, 0, g);
-    // headlight glow
-    var hl = new THREE.Mesh(GS.ball(0.08, 8), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 1.2 }));
-    hl.position.set(1.25, 0.32, 0.32);
-    g.add(hl);
-    var hl2 = hl.clone();
-    hl2.position.z = -0.32;
-    g.add(hl2);
+
+    // --- spoiler ---
+    piece(GS.box(0.16, 0.06, 1.0), gold2, -1.25, 0.82, 0, g);
+    piece(GS.box(0.1, 0.28, 0.08), gold, -1.25, 0.66, 0.42, g);
+    piece(GS.box(0.1, 0.28, 0.08), gold, -1.25, 0.66, -0.42, g);
+
+    // --- headlights ---
+    for (var hz = -1; hz <= 1; hz += 2) {
+      var hl = new THREE.Mesh(GS.ball(0.09, 10), white);
+      hl.position.set(1.32, 0.4, hz * 0.34);
+      g.add(hl);
+      // headlight housing
+      piece(GS.box(0.12, 0.16, 0.22), gold2, 1.28, 0.4, hz * 0.34, g);
+    }
+    // --- taillights ---
+    for (var tz = -1; tz <= 1; tz += 2) {
+      var tl = new THREE.Mesh(GS.ball(0.07, 8), red);
+      tl.position.set(-1.32, 0.42, tz * 0.34);
+      g.add(tl);
+      piece(GS.box(0.1, 0.14, 0.2), black, -1.3, 0.42, tz * 0.34, g);
+    }
+
+    // --- exhaust tips ---
+    for (var ez = -1; ez <= 1; ez += 2) {
+      var ex = new THREE.Mesh(GS.cyl(0.05, 0.05, 0.18, 8), black);
+      ex.rotation.z = Math.PI / 2;
+      ex.position.set(-1.4, 0.2, ez * 0.3);
+      g.add(ex);
+    }
+
+    // --- rear wing diffuser ---
+    piece(GS.box(0.4, 0.08, 0.95), black, -1.35, 0.18, 0, g);
+
     return g;
   }
 
@@ -7782,6 +7841,9 @@
           if (sc.dir > 0 && sc.x > LANE_SPAN / 2) sc.x -= LANE_SPAN;
           if (sc.dir < 0 && sc.x < -LANE_SPAN / 2) sc.x += LANE_SPAN;
           sc.mesh.position.x = sc.x;
+          // flashy bob + slight yaw wobble
+          sc.mesh.position.y = Math.sin(worldTime * 5 + sc.x) * 0.04;
+          sc.mesh.rotation.z = Math.sin(worldTime * 3 + sc.x) * 0.03;
         }
       } else if (row.type === "water") {
         for (var j = 0; j < row.logs.length; j++) {
