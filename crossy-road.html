@@ -9667,8 +9667,6 @@
       if (typeof msg.alive === "boolean") p.alive = msg.alive;
       p.ch = typeof msg.ch === "string" ? msg.ch : p.ch;
       p.connected = true;
-      raceUpdateHud();
-      raceBroadcast({ t: "state", red: raceRed, blue: raceBlue, players: racePublicPlayers() });
       raceCheckWin();
       return;
     }
@@ -9856,7 +9854,7 @@
       raceUpsertAvatar(p);
     });
     var show = raceActive && !raceOver;
-    var k = 1 - Math.exp(-8 * dt);
+    var k = 1 - Math.exp(-12 * dt);
     for (var i = 0; i < raceAvatars.length; i++) {
       var a = raceAvatars[i];
       a.x += (a.tx - a.x) * k;
@@ -9886,7 +9884,7 @@
     raceRenderRoster();
     raceUpdateHud();
     if (raceTimer) clearInterval(raceTimer);
-    raceTimer = setInterval(raceTick, 600);
+    raceTimer = setInterval(raceTick, 200);
     raceCountdown(function () {
       if (raceActive && !raceOver) startGame();
     });
