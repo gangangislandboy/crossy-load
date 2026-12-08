@@ -3797,7 +3797,7 @@
       car.position.set(x, 0, 0);
       // music cars no longer show a floating note (removed on request)
       row.group.add(car);
-      row.cars.push({ x: x, len: len, dir: carDir, speed: carSpeed, mesh: car, music: isMusic, audio: null, notePhase: Math.random() * 6 });
+      row.cars.push({ x: x, len: len, dir: carDir, speed: carSpeed, mesh: car, music: isMusic, audio: null, notePhase: Math.random() * 6, initialDir: carDir });
     }
 
     // 1% chance: a rare supercar appears on this road row
@@ -8358,7 +8358,7 @@
             var startX = pdir > 0 ? -LANE_SPAN / 2 - 3 : LANE_SPAN / 2 + 3;
             pmesh.position.set(startX, 0, 0);
             rr.group.add(pmesh);
-            rr.cars.push({ x: startX, len: 2.0, dir: pdir, speed: 12 + Math.random() * 3, mesh: pmesh, music: false, siren: true, audio: null, notePhase: 0, police: true });
+            rr.cars.push({ x: startX, len: 2.0, dir: pdir, speed: 12 + Math.random() * 3, mesh: pmesh, music: false, siren: true, audio: null, notePhase: 0, police: true, initialDir: pdir });
           }, 380);
         })(row);
       }
@@ -8439,6 +8439,14 @@
                   cb.speed = Math.max(1.2, cb.speed);
                   ca.bounceCd = 0.55;
                   cb.bounceCd = 0.55;
+                  function _orient(car) {
+                    if (!car.initialDir) car.initialDir = car.dir > 0 ? 1 : -1;
+                    car.mesh.rotation.y = (car.initialDir > 0)
+                      ? (car.dir > 0 ? 0 : Math.PI)
+                      : (car.dir > 0 ? Math.PI : 0);
+                  }
+                  _orient(ca);
+                  _orient(cb);
                   if (Math.random() < 0.005 && !ca.accidentDone) {
                     ca.accidentDone = true;
                     cb.accidentDone = true;
@@ -10074,7 +10082,7 @@
     var scX = player.x;
     pmesh.position.set(scX, 0, 0);
     row.group.add(pmesh);
-    row.cars.push({ x: scX, len: 2.0, dir: 1, speed: 12, mesh: pmesh, music: false, siren: true, audio: null, notePhase: 0, police: true });
+         row.cars.push({ x: scX, len: 2.0, dir: 1, speed: 12, mesh: pmesh, music: false, siren: true, audio: null, notePhase: 0, police: true, initialDir: 1 });
     // flash
     spawnPoliceFlash(row, scX);
     toast("Spawned police car");
