@@ -3456,16 +3456,34 @@
   }, 11.3, 1);
 
   var waterTex = makeTexture(128, 64, function (g, w, h) {
-    g.fillStyle = "#48a7e0";
+    // deep blue gradient
+    var grd = g.createLinearGradient(0, 0, 0, h);
+    grd.addColorStop(0, "#6cc6f0");
+    grd.addColorStop(0.5, "#3a92d6");
+    grd.addColorStop(1, "#1f6fb3");
+    g.fillStyle = grd;
     g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(255,255,255,0.22)";
-    g.lineWidth = 2;
-    for (var i = 0; i < 5; i++) {
-      var y = 6 + i * 12;
+    // wave lines
+    g.lineWidth = 1.6;
+    for (var i = 0; i < 7; i++) {
+      var y = 4 + i * 9;
+      g.strokeStyle = "rgba(255,255,255," + (0.18 + Math.random() * 0.12).toFixed(2) + ")";
       g.beginPath();
       g.moveTo(-4, y);
-      g.bezierCurveTo(30, y - 4, 74, y + 4, 132, y - 1);
+      g.bezierCurveTo(28, y - 3, 70, y + 4, 132, y - 1);
       g.stroke();
+    }
+    // foam specks
+    for (var i = 0; i < 60; i++) {
+      g.fillStyle = "rgba(255,255,255," + (0.08 + Math.random() * 0.18).toFixed(2) + ")";
+      g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1);
+    }
+    // sparkle highlights
+    for (var i = 0; i < 18; i++) {
+      g.fillStyle = "rgba(255,255,255,0.35)";
+      g.beginPath();
+      g.arc(Math.random() * w, Math.random() * h, 0.8 + Math.random() * 1.2, 0, Math.PI * 2);
+      g.fill();
     }
   }, 10.6, 1);
 
@@ -3485,7 +3503,7 @@
   var grassDarkMat = new THREE.MeshStandardMaterial({ color: 0x83c747, roughness: 0.95 });
   var roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.95 });
   var railMat = new THREE.MeshStandardMaterial({ map: railTex, roughness: 0.95 });
-  var waterMat = new THREE.MeshStandardMaterial({ map: waterTex, roughness: 0.35, metalness: 0.05 });
+  var waterMat = new THREE.MeshStandardMaterial({ map: waterTex, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.9, envMapIntensity: 0.6 });
   var rainbowWaterTex = makeTexture(128, 64, function (g, w, h) {
     var grd = g.createLinearGradient(0, 0, w, 0);
     grd.addColorStop(0, "#ff5555");
@@ -3497,17 +3515,23 @@
     grd.addColorStop(1, "#ff55aa");
     g.fillStyle = grd;
     g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(255,255,255,0.3)";
-    g.lineWidth = 2;
-    for (var i = 0; i < 5; i++) {
-      var y = 6 + i * 12;
+    g.strokeStyle = "rgba(255,255,255,0.35)";
+    g.lineWidth = 1.8;
+    for (var i = 0; i < 7; i++) {
+      var y = 4 + i * 9;
       g.beginPath();
       g.moveTo(-4, y);
       g.bezierCurveTo(30, y - 4, 74, y + 4, 132, y - 1);
       g.stroke();
     }
+    for (var i = 0; i < 30; i++) {
+      g.fillStyle = "rgba(255,255,255,0.22)";
+      g.beginPath();
+      g.arc(Math.random() * 128, Math.random() * 64, 0.8 + Math.random() * 1.2, 0, Math.PI * 2);
+      g.fill();
+    }
   }, 10.6, 1);
-  var rainbowWaterMat = new THREE.MeshStandardMaterial({ map: rainbowWaterTex, roughness: 0.35, metalness: 0.05 });
+  var rainbowWaterMat = new THREE.MeshStandardMaterial({ map: rainbowWaterTex, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.9, envMapIntensity: 0.6 });
   var steelMat = new THREE.MeshStandardMaterial({ color: 0xa9b2bd, metalness: 0.65, roughness: 0.3 });
   var woodMat = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.85 });
   var barkMat = new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.95 });
@@ -7825,7 +7849,10 @@
 
   function updateWorld(dt) {
     worldTime += dt;
-    waterTex.offset.x -= dt * 0.04;
+    waterTex.offset.x -= dt * 0.06;
+    waterTex.offset.y = Math.sin(worldTime * 0.6) * 0.02;
+    rainbowWaterTex.offset.x -= dt * 0.08;
+    rainbowWaterTex.offset.y = Math.sin(worldTime * 0.7 + 1) * 0.02;
 
     rows.forEach(function (row) {
       if (row.type === "road") {
