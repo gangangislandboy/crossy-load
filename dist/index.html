@@ -5254,7 +5254,8 @@
 
     // ---- interactive world features ----
     // rotating lighthouse light
-    if (freeLighthouseLight) freeLighthouseLight.rotation.y += dt * 1.4;
+    // lighthouse light rotation disabled to rule out per-frame spin
+    // if (freeLighthouseLight) freeLighthouseLight.rotation.y += dt * 1.4;
 
     // toys: grass/flowers sway when player near
     freeToys.forEach(function (t) {
@@ -9114,10 +9115,12 @@
       bob = Math.sin(freeTime * (walking ? 13 : 3.2)) * (walking ? 0.035 : 0.015);
     }
 
+    if (!isFinite(player.targetYaw)) player.targetYaw = 0;
+    if (!isFinite(player.yaw)) player.yaw = 0;
     var diff = player.targetYaw - player.yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    player.yaw += diff * Math.min(1, dt * 18);
+    if (isFinite(diff)) player.yaw += diff * Math.min(1, dt * 18);
 
     var sx = 1, sy = 1, sz = 1, tiltX = 0, yExtra = 0;
 
@@ -9199,6 +9202,10 @@
     camTarget.z += (followZ - camTarget.z) * k;
     camTarget.y += (0.8 - camTarget.y) * k;
 
+    if (!isFinite(camTarget.x)) camTarget.x = 0;
+    if (!isFinite(camTarget.y)) camTarget.y = 0.8;
+    if (!isFinite(camTarget.z)) camTarget.z = 0;
+    camera.up.set(0, 1, 0);
     if (freeMode && !moonMode) {
       camera.position.set(
         camTarget.x,
