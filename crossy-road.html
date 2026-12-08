@@ -4816,7 +4816,7 @@
         var tp = new THREE.Mesh(GS.cyl(1.1, 1.1, 0.18, 16), mat(0x3aa0ff));
         tp.position.set(-6 + tri * 3, 0.09, -6);
         freeWorld.add(tp);
-        freeTrampolines.push({ mesh: tp, x: -6 + tri * 3, z: -6 });
+        freeTrampolines.push({ mesh: tp, x: -6 + tri * 3, z: -6, cooldown: 0 });
       }
     })();
 
@@ -5308,8 +5308,10 @@
 
     // playground: trampolines
     freeTrampolines.forEach(function (tp) {
+      if (tp.cooldown > 0) tp.cooldown -= dt;
       var d = Math.hypot(player.x - tp.x, player.z - tp.z);
-      if (d < 1.05 && !freeStep.active) {
+      if (d < 1.05 && !freeStep.active && tp.cooldown <= 0) {
+        tp.cooldown = 1.2;
         freeStep.active = true;
         freeStep.t = 0;
         freeStep.trampoline = true;
@@ -9206,11 +9208,11 @@
     if (!isFinite(camTarget.y)) camTarget.y = 0.8;
     if (!isFinite(camTarget.z)) camTarget.z = 0;
     if (freeMode && !moonMode) {
-      camera.up.set(0, 0, -1);
+      camera.up.set(0, 1, 0);
       camera.position.set(
-        camTarget.x,
-        camTarget.y + 24,
-        camTarget.z
+        camTarget.x + 4,
+        camTarget.y + 14,
+        camTarget.z + 8
       );
     } else {
       camera.up.set(0, 1, 0);
