@@ -2504,7 +2504,7 @@
 </div>
 
   <div class="toast" id="toast"></div>
-  <canvas id="freeMap" width="180" height="180" style="position:fixed;right:12px;bottom:12px;border-radius:12px;background:rgba(255,255,255,0.75);box-shadow:0 4px 14px rgba(0,0,0,.2);z-index:40;display:none;"></canvas>
+  <canvas id="freeMap" width="180" height="180" style="position:fixed;left:12px;bottom:12px;border-radius:12px;background:rgba(255,255,255,0.75);box-shadow:0 4px 14px rgba(0,0,0,.2);z-index:40;display:none;"></canvas>
 
 <script src="three.min.js"></script>
 <script src="peerjs.min.js"></script>
@@ -4747,11 +4747,111 @@
     moonMode = true;
     buildMoonWorld();
     toast("Landed on the Moon");
+    scheduleAbduction();
   }
   function exitMoon() {
+    if (abductionTimer) { clearTimeout(abductionTimer); abductionTimer = null; }
+    if (ufoMesh) { scene.remove(ufoMesh); ufoMesh = null; }
     moonMode = false;
     buildFreeWorld();
     toast("Returned to Open World");
+  }
+
+  var abductionTimer = null;
+  var ufoMesh = null;
+  function scheduleAbduction() {
+    if (abductionTimer) clearTimeout(abductionTimer);
+    abductionTimer = setTimeout(triggerAbduction, 3000);
+  }
+  function triggerAbduction() {
+    // UFO descends
+    if (ufoMesh) { scene.remove(ufoMesh); ufoMesh = null; }
+    ufoMesh = new THREE.Group();
+    var body = new THREE.Mesh(GS.cyl(1.2, 1.2, 0.4, 24), mat(0xc0c0c0, { metalness: 0.6, roughness: 0.3 }));
+    body.position.y = 8;
+    ufoMesh.add(body);
+    var dome = new THREE.Mesh(GS.ball(0.7, 16), mat(0x6ec6ff, { transparent: true, opacity: 0.7 }));
+    dome.position.y = 8.3;
+    dome.scale.set(1, 0.5, 1);
+    ufoMesh.add(dome);
+    var light = new THREE.Mesh(GS.ball(0.15, 8), mat(0x39ff14, { emissive: 0x39ff14, emissiveIntensity: 3 }));
+    light.position.y = 7.7;
+    ufoMesh.add(light);
+    ufoMesh.position.set(player.x, 0, player.z);
+    scene.add(ufoMesh);
+    // animate down
+    var start = performance.now();
+    function anim() {
+      if (!ufoMesh) return;
+      var t = (performance.now() - start) / 1000;
+      ufoMesh.position.y = 0;
+      ufoMesh.children.forEach(function (c) { c.position.y = 8 - Math.min(t * 4, 8); });
+      if (t < 2.5) requestAnimationFrame(anim);
+      else showAlienQuestion();
+    }
+    requestAnimationFrame(anim);
+  }
+  function showAlienQuestion() {
+    // build modal
+    var overlay = document.createElement("div");
+    overlay.id = "alienModal";
+    overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:flex;align-items:center;justify-content:center;";
+    var card = document.createElement("div");
+    card.style.cssText = "background:#1a1a2a;color:#fff;padding:20px;border-radius:16px;max-width:420px;text-align:center;";
+    var img = document.createElement("img");
+    img.src = "alien.jpg";
+    img.style.cssText = "width:180px;height:180px;border-radius:50%;object-fit:cover;margin-bottom:12px;border:3px solid #39ff14;";
+    card.appendChild(img);
+    var q = document.createElement("h2");
+    q.textContent = "넌 누구냐?";
+    q.style.cssText = "margin:8px 0 16px;";
+    card.appendChild(q);
+    var btn1 = document.createElement("button");
+    btn1.textContent = "난 " + (account ? account.name : "Guest") + "이다";
+    btn1.style.cssText = "margin:6px;padding:10px 16px;border:none;border-radius:8px;background:#39ff14;color:#000;font-weight:bold;cursor:pointer;";
+    btn1.addEventListener("click", function () {
+      document.body.removeChild(overlay);
+      if (ufoMesh) { scene.remove(ufoMesh); ufoMesh = null; }
+      // alien response
+      var resp = document.createElement("div");
+      resp.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:flex;align-items:center;justify-content:center;";
+      var c2 = document.createElement("div");
+      c2.style.cssText = "background:#1a1a2a;color:#fff;padding:20px;border-radius:16px;max-width:420px;text-align:center;";
+      var img2 = document.createElement("img");
+      img2.src = "alien.jpg";
+      img2.style.cssText = "width:180px;height:180px;border-radius:50%;object-fit:cover;margin-bottom:12px;border:3px solid #39ff14;";
+      c2.appendChild(img2);
+      var t = document.createElement("p");
+      t.textContent = "솔직하군 알겠다";
+      t.style.cssText = "font-size:18px;margin:12px 0;";
+      c2.appendChild(t);
+      var ok = document.createElement("button");
+      ok.textContent = "OK";
+      ok.style.cssText = "margin:6px;padding:10px 16px;border:none;border-radius:8px;background:#39ff14;color:#000;font-weight:bold;cursor:pointer;";
+      ok.addEventListener("click", function () {
+        document.body.removeChild(resp);
+        if (!unlocked.has("alien")) { unlocked.add("alien"); persist(); showCharacterUnlock("alien"); }
+        toast("Alien skin granted!");
+      });
+      c2.appendChild(ok);
+      resp.appendChild(c2);
+      document.body.appendChild(resp);
+    });
+    card.appendChild(btn1);
+    var btn2 = document.createElement("button");
+    btn2.textContent = "알빠노";
+    btn2.style.cssText = "margin:6px;padding:10px 16px;border:none;border-radius:8px;background:#ff3b3b;color:#fff;font-weight:bold;cursor:pointer;";
+    btn2.addEventListener("click", function () {
+      document.body.removeChild(overlay);
+      if (ufoMesh) { scene.remove(ufoMesh); ufoMesh = null; }
+      // shot effect
+      spawnBurst(player.x, 0.8, player.z, [0xff3b3b, 0xff7a1a, 0xffffff], 24, 3.2, 0.1);
+      toast("You were shot...");
+      setTimeout(function () { showMainMenu(); }, 1200);
+    });
+    card.appendChild(btn2);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
   }
 
   function updateFreeWorld(dt) {
@@ -7518,6 +7618,9 @@
   }
 
   function showMainMenu() {
+    if (abductionTimer) { clearTimeout(abductionTimer); abductionTimer = null; }
+    if (ufoMesh) { scene.remove(ufoMesh); ufoMesh = null; }
+    var am = document.getElementById("alienModal"); if (am && am.parentNode) am.parentNode.removeChild(am);
     closeChars();
     closePauseMenu();
     closeGachaModal();
