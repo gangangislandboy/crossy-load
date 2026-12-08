@@ -2450,7 +2450,7 @@
       <button class="btn btn-primary" id="adminSpawnPolice" type="button">Spawn Police Car</button>
       <button class="btn btn-primary" id="adminSpawnCoins" type="button">Spawn 10 Coins</button>
       <button class="btn btn-primary" id="adminSpawnRainbow" type="button">Spawn Rainbow River</button>
-      <button class="btn btn-primary" id="adminUnlockAll" type="button">Unlock All Characters</button>
+      <button class="btn btn-primary" id="adminUnlockChar" type="button">Unlock Character</button>
       <hr style="border:none;border-top:1px solid rgba(0,0,0,.1);margin:6px 0;">
       <button class="btn btn-primary" id="adminPlayersBtn" type="button">Players</button>
       <button class="btn" id="adminClose" type="button">Close</button>
@@ -2473,6 +2473,19 @@
     <p class="auth-note" id="skinPickerNote">Choose a skin to grant.</p>
     <div id="skinPickerGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;max-height:50vh;overflow:auto;"></div>
     <button class="btn" id="skinPickerClose" type="button" style="margin-top:10px;">Close</button>
+  </div>
+</div>
+
+<div class="modal" id="charManageModal" hidden>
+  <div class="card" style="max-width:520px;">
+    <h2>Manage Characters</h2>
+    <p class="auth-note">Click a character to unlock/remove. Use buttons for all.</p>
+    <div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;">
+      <button class="btn btn-primary" id="charManageUnlockAll" type="button">Unlock All</button>
+      <button class="btn" id="charManageRemoveAll" type="button">Remove All</button>
+    </div>
+    <div id="charManageGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-height:50vh;overflow:auto;"></div>
+    <button class="btn" id="charManageClose" type="button" style="margin-top:10px;">Close</button>
   </div>
 </div>
     </div>
@@ -11340,11 +11353,38 @@
       persist();
       toast("+10 coins");
     });
-    var unlockAll = document.getElementById("adminUnlockAll");
-    if (unlockAll) unlockAll.addEventListener("click", function () {
+    var unlockCharBtn = document.getElementById("adminUnlockChar");
+    if (unlockCharBtn) unlockCharBtn.addEventListener("click", function () {
+      openCharManageModal();
+    });
+    var charManageClose = document.getElementById("charManageClose");
+    if (charManageClose) charManageClose.addEventListener("click", closeCharManageModal);
+    var charManageModalEl = document.getElementById("charManageModal");
+    if (charManageModalEl) charManageModalEl.addEventListener("click", function (e) { if (e.target === charManageModalEl) closeCharManageModal(); });
+    var charManageUnlockAll = document.getElementById("charManageUnlockAll");
+    if (charManageUnlockAll) charManageUnlockAll.addEventListener("click", function () {
       CHARACTERS.forEach(function (ch) { unlocked.add(ch.id); if (RICH_IDS.indexOf(ch.id) >= 0) earnedRich.add(ch.id); });
       persist();
+      renderCharManageGrid();
+      if (charModal && !charModal.hidden) renderCharGrid();
+      updateHud();
       toast("All characters unlocked");
+    });
+    var charManageRemoveAll = document.getElementById("charManageRemoveAll");
+    if (charManageRemoveAll) charManageRemoveAll.addEventListener("click", function () {
+      if (!confirm("Remove all unlocked characters?")) return;
+      // keep base free characters? remove everything unlocked except chicken
+      Array.from(unlocked).forEach(function (id) {
+        if (id !== "chicken") unlocked.delete(id);
+      });
+      earnedRich.clear();
+      if (selected !== "chicken") selected = "chicken";
+      setCharacterModel(selected);
+      persist();
+      renderCharManageGrid();
+      if (charModal && !charModal.hidden) renderCharGrid();
+      updateHud();
+      toast("Characters removed");
     });
     var playersBtn = document.getElementById("adminPlayersBtn");
     if (playersBtn) playersBtn.addEventListener("click", function () {
@@ -11531,6 +11571,55 @@
   function closeSkinPicker() {
     var m = document.getElementById("skinPickerModal");
     if (m) m.hidden = true;
+  }
+  function openCharManageModal() {
+    var m = document.getElementById("charManageModal");
+    if (!m) return;
+    renderCharManageGrid();
+    m.hidden = false;
+  }
+  function closeCharManageModal() {
+    var m = document.getElementById("charManageModal");
+    if (m) m.hidden = true;
+  }
+  function renderCharManageGrid() {
+    var grid = document.getElementById("charManageGrid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    allCharacters().forEach(function (ch) {
+      var isUnlocked = unlocked.has(ch.id);
+      var card = document.createElement("button");
+      card.type = "button";
+      card.style.cssText = "padding:4px;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:" + (isUnlocked ? "#e8f7e8" : "#fff") + ";cursor:pointer;opacity:" + (isUnlocked ? "1" : "0.75") + ";";
+      if (ch.thumb) {
+        var img = document.createElement("img");
+        img.src = ch.thumb;
+        img.style.cssText = "width:100%;height:auto;";
+        card.appendChild(img);
+      }
+      var nm = document.createElement("div");
+      nm.textContent = ch.name + (isUnlocked ? " ✓" : "");
+      nm.style.cssText = "font-size:11px;text-align:center;margin-top:2px;";
+      card.appendChild(nm);
+      card.addEventListener("click", function () {
+        if (unlocked.has(ch.id)) {
+          if (ch.id === "chicken") { toast("Cannot remove base character"); return; }
+          unlocked.delete(ch.id);
+          if (selected === ch.id) { selected = "chicken"; setCharacterModel(selected); }
+          if (RICH_IDS.indexOf(ch.id) >= 0) earnedRich.delete(ch.id);
+          toast("Removed " + ch.name);
+        } else {
+          unlocked.add(ch.id);
+          if (RICH_IDS.indexOf(ch.id) >= 0) earnedRich.add(ch.id);
+          toast("Unlocked " + ch.name);
+        }
+        persist();
+        renderCharManageGrid();
+        if (charModal && !charModal.hidden) renderCharGrid();
+        updateHud();
+      });
+      grid.appendChild(card);
+    });
   }
   function giveCoinsToPlayerPrompt(key) {
     var reg = loadRegistry();
