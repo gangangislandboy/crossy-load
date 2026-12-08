@@ -4715,7 +4715,8 @@
     freeStep.gap = 0;
     playerGroup.position.set(0, 0, 0);
     camTarget.set(0, 0.8, -2.0);
-    camera.position.copy(camTarget).add(camOffset);
+    if (freeMode && !moonMode) camera.position.set(camTarget.x, camTarget.y + 24, camTarget.z);
+    else camera.position.copy(camTarget).add(camOffset);
     camera.lookAt(camTarget.x, camTarget.y, camTarget.z);
   }
 
@@ -4831,11 +4832,14 @@
 
     playerGroup.visible = true;
     blobShadow.visible = true;
-    player.x = 0; player.z = 0; player.hopH = 0; player.baseY = 0; player.row = 0; player.ride = null; player.alive = true; player.targetYaw = 0;
-    freeStep.active = false; freeStep.gap = 0; freeStep.jump = false;
+    player.x = 0; player.z = 0; player.hopH = 0; player.baseY = 0; player.row = 0; player.ride = null; player.alive = true;     player.targetYaw = 0;
+    freeStep.active = false;
+    freeStep.gap = 0;
+    freeStep.jump = false;
     playerGroup.position.set(0, 0, 0);
     camTarget.set(0, 0.8, -2.0);
-    camera.position.copy(camTarget).add(camOffset);
+    if (freeMode && !moonMode) camera.position.set(camTarget.x, camTarget.y + 24, camTarget.z);
+    else camera.position.copy(camTarget).add(camOffset);
     camera.lookAt(camTarget.x, camTarget.y, camTarget.z);
   }
 
@@ -7921,7 +7925,8 @@
     else ensureRows(0);
 
     camTarget.set(0, 0.8, -2.2);
-    camera.position.copy(camTarget).add(camOffset);
+    if (freeMode && !moonMode) camera.position.set(camTarget.x, camTarget.y + 24, camTarget.z);
+    else camera.position.copy(camTarget).add(camOffset);
     camera.lookAt(camTarget.x, camTarget.y, camTarget.z);
 
     updateHud();
@@ -8688,11 +8693,19 @@
     camTarget.z += (followZ - camTarget.z) * k;
     camTarget.y += (0.8 - camTarget.y) * k;
 
-    camera.position.set(
-      camTarget.x + camOffset.x,
-      camTarget.y + camOffset.y,
-      camTarget.z + camOffset.z
-    );
+    if (freeMode && !moonMode) {
+      camera.position.set(
+        camTarget.x,
+        camTarget.y + 24,
+        camTarget.z
+      );
+    } else {
+      camera.position.set(
+        camTarget.x + camOffset.x,
+        camTarget.y + camOffset.y,
+        camTarget.z + camOffset.z
+      );
+    }
 
     if (shake > 0.003) {
       camera.position.x += rand(-shake, shake);
