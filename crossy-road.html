@@ -2721,7 +2721,8 @@
   var RICH_IDS = ["elon", "maxv", "kanye", "bezos", "gates", "zuck"];
   var rainbowThumbMap = {};
   var carDeathCount = parseInt(lsGet("crossy.carDeaths", "0"), 10) || 0;
-  var waterDeathCount = parseInt(lsGet("crossy.waterDeaths", "0"), 10) || 0;
+     var waterDeathCount = parseInt(lsGet("crossy.waterDeaths", "0"), 10) || 0;
+   var tungtungWaterDeaths = parseInt(lsGet("crossy.tungtungWaterDeaths", "0"), 10) || 0;
   var guestEarned = readJSON("crossy.earnedRich", null);
   if (Array.isArray(guestEarned)) guestEarned.forEach(function (id) { if (typeof id === "string") earnedRich.add(id); });
   guestData.unlocked.forEach(function (id) { if (typeof id === "string") unlocked.add(id); });
@@ -5470,6 +5471,7 @@
     { id: "alien", name: "Alien", cost: 0, secret: true },
     { id: "thief", name: "Thief", cost: 0, secret: true },
     { id: "tungtung", name: "퉁퉁이", cost: 0, secret: true },
+    { id: "tripletungsahur", name: "Triple T Sahur", cost: 0, secret: true },
     { id: "zombiechicken", name: "Zombie Chicken", cost: 0, secret: true },
     { id: "elon", name: "Elon Musk", cost: 0, gacha: false, rarity: "legendary" },
     { id: "maxv", name: "Max Verstappen", cost: 0, gacha: false, rarity: "legendary" },
@@ -6913,6 +6915,40 @@
     return g;
   }
 
+  function buildTripleTungSahur() {
+    var g = new THREE.Group();
+    var wood = mat(0x8b5a2b, { roughness: 0.6 });
+    var lightWood = mat(0xa6743a, { roughness: 0.55 });
+    var dark = mat(0x3a2414);
+    var eyeWhite = mat(0xf5f5f5);
+    var eyeBlack = mat(0x111111);
+    var body = piece(GS.box(0.35, 1.35, 0.12), wood, 0, 0.95, 0, g);
+    body.castShadow = true;
+    [-1, 1].forEach(function (s) {
+      var eye = piece(GS.ball(0.09, 16), eyeWhite, s * 0.08, 1.35, -0.07, g);
+      eye.scale.set(1, 1.1, 0.4);
+      var pupil = piece(GS.ball(0.05, 12), eyeBlack, s * 0.08, 1.35, -0.1, g);
+      pupil.scale.set(1, 1, 0.4);
+    });
+    piece(GS.box(0.16, 0.025, 0.02), dark, 0, 1.2, -0.08, g).castShadow = false;
+    [-1, 1].forEach(function (s) {
+      var arm = piece(GS.cyl(0.03, 0.03, 0.5, 8), wood, s * 0.22, 0.95, 0, g);
+      arm.rotation.z = s * 0.2;
+    });
+    var bat = piece(GS.cyl(0.045, 0.025, 0.9, 10), lightWood, 0.35, 0.7, 0, g);
+    bat.rotation.z = -0.1;
+    piece(GS.cyl(0.03, 0.03, 0.25, 8), dark, 0.35, 1.15, 0, g);
+    [-1, 1].forEach(function (s) {
+      piece(GS.cyl(0.04, 0.04, 0.6, 8), wood, s * 0.08, 0.3, 0, g);
+      var foot = piece(GS.ball(0.14, 12), wood, s * 0.08, 0.02, 0.05, g);
+      foot.scale.set(1.2, 0.45, 1.5);
+      for (var t = 0; t < 3; t++) {
+        piece(GS.ball(0.035, 8), wood, s * 0.08 + (t - 1) * 0.05, 0.01, 0.12, g).castShadow = false;
+      }
+    });
+    return g;
+  }
+
   function buildTungtung() {
     var g = new THREE.Group();
     var skin = mat(0xf0c49c);
@@ -7163,6 +7199,7 @@
       case "alien": return buildAlien();
       case "thief": return buildThief();
       case "tungtung": return buildTungtung();
+      case "tripletungsahur": return buildTripleTungSahur();
       case "zombiechicken": return buildZombieChicken();
       case "elon": return buildElon();
       case "maxv": return buildMaxv();
@@ -7844,6 +7881,10 @@
     if (kind === "water") {
       waterDeathCount++;
       lsSet("crossy.waterDeaths", String(waterDeathCount));
+      if (currentSkin === "tungtung") {
+        tungtungWaterDeaths++;
+        lsSet("crossy.tungtungWaterDeaths", String(tungtungWaterDeaths));
+      }
       var rrow = rows.get(player.row);
       if (rrow && rrow.rainbow && !unlocked.has(currentSkin + "_rainbow")) {
         unlocked.add(currentSkin + "_rainbow");
@@ -9025,6 +9066,13 @@
     charBtn.disabled = false;
     if (kind === "water" && waterDeathCount >= 50 && !unlocked.has("tungtung")) {
       setTimeout(function () { showTungtungOffer(); }, 300);
+    }
+    if (kind === "water" && currentSkin === "tungtung" && tungtungWaterDeaths >= 50 && !unlocked.has("tripletungsahur")) {
+      setTimeout(function () {
+        toast("더 퉁퉁퉁해졌군");
+        if (!unlocked.has("tripletungsahur")) { unlocked.add("tripletungsahur"); persist(); }
+        showCharacterUnlock("tripletungsahur");
+      }, 300);
     }
     menuBtn.disabled = false;
     updateHud();
