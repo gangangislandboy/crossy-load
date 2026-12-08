@@ -4326,6 +4326,92 @@
         cactus(Math.cos(a) * D, Math.sin(a) * D);
       }
       sphinx(Math.cos(Math.PI + Math.PI / 4) * D, Math.sin(Math.PI + Math.PI / 4) * D);
+      // extra structures: bridge + pond in meadow
+      (function () {
+        var pond = new THREE.Mesh(new THREE.CircleGeometry(6, 32), mat(0x48a7e0, { transparent: true, opacity: 0.7 }));
+        pond.rotation.x = -Math.PI / 2;
+        pond.position.set(-12, 0.02, -8);
+        freeWorld.add(pond);
+        // bridge
+        var br = new THREE.Group();
+        for (var i = 0; i < 5; i++) {
+          var plank = piece(GS.box(1.6, 0.08, 0.5), mat(0x8a5a33), 0, 0.4, (i - 2) * 0.55, br);
+        }
+        var railL = piece(GS.cyl(0.04, 0.04, 2.8, 8), mat(0x5a3a1a), -0.7, 0.7, 0, br);
+        railL.rotation.x = Math.PI / 2;
+        var railR = piece(GS.cyl(0.04, 0.04, 2.8, 8), mat(0x5a3a1a), 0.7, 0.7, 0, br);
+        railR.rotation.x = Math.PI / 2;
+        br.position.set(-12, 0, -8);
+        br.rotation.y = Math.PI / 4;
+        freeWorld.add(br);
+      })();
+
+      // archways at zone borders (4 directions)
+      for (var ai = 0; ai < 4; ai++) {
+        var aa = ai * Math.PI / 2;
+        var ax = Math.cos(aa) * 72, az = Math.sin(aa) * 72;
+        var arch = new THREE.Group();
+        var aStone = mat(0xb8b0a0);
+        piece(GS.box(0.5, 3.0, 0.5), aStone, -1.6, 1.5, 0, arch);
+        piece(GS.box(0.5, 3.0, 0.5), aStone, 1.6, 1.5, 0, arch);
+        piece(GS.box(3.7, 0.5, 0.5), aStone, 0, 3.2, 0, arch);
+        arch.position.set(ax, 0, az);
+        arch.rotation.y = aa + Math.PI / 2;
+        freeWorld.add(arch);
+        freeObstacles.push({ x: ax, z: az, r: 1.8, kind: "arch" });
+      }
+
+      // watchtowers in lava quadrant
+      for (var wi = 0; wi < 3; wi++) {
+        var wa = (wi / 3) * Math.PI / 2 + Math.PI / 8;
+        var wx = Math.cos(wa) * 95, wz = Math.sin(wa) * 95;
+        var tw = new THREE.Group();
+        var tStone = mat(0x7a6a5a);
+        piece(GS.cyl(0.4, 0.5, 4.0, 8), tStone, 0, 2.0, 0, tw);
+        piece(GS.box(1.4, 0.3, 1.4), tStone, 0, 4.2, 0, tw);
+        var flag = piece(GS.box(0.02, 0.6, 0.9), mat(0xff3b3b), 0.5, 4.7, 0, tw);
+        tw.position.set(wx, 0, wz);
+        freeWorld.add(tw);
+        freeObstacles.push({ x: wx, z: wz, r: 0.6, kind: "tower" });
+      }
+
+      // windmills in outskirts (4)
+      for (var mwi = 0; mwi < 4; mwi++) {
+        var ma = mwi * Math.PI / 2 + 0.5;
+        var md = 45;
+        var mx = Math.cos(ma) * md, mz = Math.sin(ma) * md;
+        var wm = new THREE.Group();
+        var wStone = mat(0xc9b88a);
+        piece(GS.cyl(0.25, 0.3, 3.5, 8), wStone, 0, 1.75, 0, wm);
+        // blades
+        var bladeG = new THREE.Group();
+        bladeG.position.set(0, 3.6, 0);
+        for (var b = 0; b < 4; b++) {
+          var blade = piece(GS.box(0.08, 1.6, 0.12), mat(0xffffff), 0, 0.8, 0, bladeG);
+          blade.rotation.z = b * Math.PI / 2;
+        }
+        wm.add(bladeG);
+        wm.position.set(mx, 0, mz);
+        freeWorld.add(wm);
+        freeObstacles.push({ x: mx, z: mz, r: 0.5, kind: "windmill" });
+      }
+
+      // snowmen cluster in snow quadrant (extra)
+      for (var si = 0; si < 4; si++) {
+        var sa = Math.PI / 2 + (si / 4) * Math.PI / 2 + 0.3;
+        var sd = 80 + Math.random() * 20;
+        var sx = Math.cos(sa) * sd, sz = Math.sin(sa) * sd;
+        snowman(sx, sz);
+      }
+
+      // cactus cluster in desert (extra)
+      for (var ci = 0; ci < 10; ci++) {
+        var ca = Math.PI + (ci / 10) * Math.PI / 2 + 0.2;
+        var cd = 85 + Math.random() * 20;
+        var cx = Math.cos(ca) * cd, cz = Math.sin(ca) * cd;
+        cactus(cx, cz);
+      }
+
       // snow patches on ground in snow quadrant
       for (var i = 0; i < 12; i++) {
         var a = Math.PI / 2 + Math.random() * Math.PI / 2;
@@ -4538,6 +4624,34 @@
     mono.position.set(0, 1.2, 40);
     freeWorld.add(mono);
     freeObstacles.push({ x: 0, z: 40, r: 1.5, kind: "monolith" });
+
+    // lunar lander
+    (function () {
+      var lg = new THREE.Group();
+      var lm = mat(0xc0c0c0);
+      var body = piece(GS.cyl(0.6, 0.6, 0.9, 12), lm, 0, 0.9, 0, lg);
+      var leg1 = piece(GS.cyl(0.05, 0.05, 1.2, 6), lm, -0.7, 0.3, 0, lg);
+      leg1.rotation.z = 0.4;
+      var leg2 = piece(GS.cyl(0.05, 0.05, 1.2, 6), lm, 0.7, 0.3, 0, lg);
+      leg2.rotation.z = -0.4;
+      var leg3 = piece(GS.cyl(0.05, 0.05, 1.2, 6), lm, 0, 0.3, -0.7, lg);
+      leg3.rotation.x = 0.4;
+      var leg4 = piece(GS.cyl(0.05, 0.05, 1.2, 6), lm, 0, 0.3, 0.7, lg);
+      leg4.rotation.x = -0.4;
+      var dish = piece(GS.cone(0.25, 0.15, 8), mat(0xffd23f), 0, 1.4, 0, lg);
+      dish.rotation.x = Math.PI;
+      lg.position.set(30, 0, -20);
+      freeWorld.add(lg);
+    })();
+
+    // flag on moon
+    (function () {
+      var fg = new THREE.Group();
+      piece(GS.cyl(0.03, 0.03, 2.0, 6), mat(0xffffff), 0, 1.0, 0, fg);
+      piece(GS.box(0.02, 0.7, 1.0), mat(0x3b82f6), 0.5, 1.6, 0, fg);
+      fg.position.set(-25, 0, 15);
+      freeWorld.add(fg);
+    })();
 
     playerGroup.visible = true;
     blobShadow.visible = true;
@@ -4772,16 +4886,22 @@
         ctx.closePath(); ctx.fill();
       }
       // Map: x right, z down (canvas). Quadrants: NE (x>=0,z>=0) = bottom-right -> angle 0..PI/2? Use atan2(z,x).
-      wedge(0, Math.PI / 2, "#ff8a65");          // SE? we'll just color by quadrant bands
-      wedge(Math.PI / 2, Math.PI, "#eaf4ff");
-      wedge(Math.PI, 3 * Math.PI / 2, "#f5e6c8");
-      wedge(3 * Math.PI / 2, 2 * Math.PI, "#0a0a2a");
+      wedge(0, Math.PI / 2, "#ff8a65");          // lava (NE)
+      wedge(Math.PI / 2, Math.PI, "#eaf4ff");    // snow (NW)
+      wedge(Math.PI, 3 * Math.PI / 2, "#f5e6c8"); // desert (SW)
+      wedge(3 * Math.PI / 2, 2 * Math.PI, "#f5e6c8"); // desert (SE)
       // portals
       ctx.fillStyle = "#9c6bff";
       freePortals.forEach(function (pr) {
         var p = w2c(pr.x, pr.z);
         ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
       });
+      // spaceship
+      if (freeShip) {
+        var sp = w2c(freeShip.x, freeShip.z);
+        ctx.fillStyle = "#ff7a1a";
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, 4, 0, Math.PI * 2); ctx.fill();
+      }
       // player
       var pp = w2c(player.x, player.z);
       ctx.fillStyle = "#ff3b3b";
