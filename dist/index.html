@@ -8400,6 +8400,17 @@
       data = buildProfile();
       saveProfileFor(key, data);
     }
+    // merge server-granted skins
+    try {
+      fetch("https://bababoy.stu5040.workers.dev/api/profiles/" + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (sp) {
+        if (sp && Array.isArray(sp.unlocked)) {
+          if (!Array.isArray(data.unlocked)) data.unlocked = [];
+          sp.unlocked.forEach(function (s) { if (data.unlocked.indexOf(s) === -1) data.unlocked.push(s); });
+          saveProfileFor(key, data);
+          if (account && account.key === key) { sp.unlocked.forEach(function (s) { unlocked.add(s); }); persist(); }
+        }
+      }).catch(function () {});
+    } catch (e) {}
     applyProfileData(data);
     lsSet(SESSION_KEY, key);
     closeAuth();
@@ -10771,11 +10782,6 @@
       name.style.cssText = "flex:1;font-weight:600;";
       row.appendChild(name);
 
-      if (u.remote) {
-        list.appendChild(row);
-        return;
-      }
-
       var renameB = document.createElement("button");
       renameB.className = "btn";
       renameB.textContent = "Rename";
@@ -10786,8 +10792,12 @@
         if (nn.length < 2) { toast("Name too short"); return; }
         var r = loadRegistry();
         if (r.users[k]) { r.users[k].name = nn; lsSet(ACCOUNTS_KEY, JSON.stringify(r)); }
-        toast("Renamed to " + nn);
-        renderPlayersList();
+        if (u.remote) {
+          fetch("https://bababoy.stu5040.workers.dev/api/accounts/" + encodeURIComponent(k), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: nn }) }).then(function () { toast("Renamed to " + nn); renderPlayersList(); }).catch(function () { toast("Rename failed"); });
+        } else {
+          toast("Renamed to " + nn);
+          renderPlayersList();
+        }
       });
       row.appendChild(renameB);
 
@@ -10817,8 +10827,12 @@
         var r = loadRegistry();
         delete r.users[k];
         lsSet(ACCOUNTS_KEY, JSON.stringify(r));
-        toast("Banned " + u.name);
-        renderPlayersList();
+        if (u.remote) {
+          fetch("https://bababoy.stu5040.workers.dev/api/accounts/" + encodeURIComponent(k), { method: "DELETE" }).then(function () { toast("Banned " + u.name); renderPlayersList(); }).catch(function () { toast("Ban failed"); });
+        } else {
+          toast("Banned " + u.name);
+          renderPlayersList();
+        }
       });
       row.appendChild(banB);
 
@@ -10837,37 +10851,46 @@
     if (note) note.textContent = (skinPickerMode === "remove") ? "Choose a skin to revoke." : "Choose a skin to grant.";
     var grid = document.getElementById("skinPickerGrid");
     if (grid) {
-      grid.innerHTML = "";
+      grid.innerHTML = "Loading...";
       var reg = loadRegistry();
-      var data = adminSelectedPlayerKey ? loadProfileFor(adminSelectedPlayerKey) : null;
-      var owned = (data && Array.isArray(data.unlocked)) ? data.unlocked.slice() : [];
-      var list = (skinPickerMode === "remove") ? allCharacters().filter(function (ch) { return owned.indexOf(ch.id) !== -1; }) : allCharacters();
-      if (skinPickerMode === "remove" && list.length === 0) {
-        var empty = document.createElement("div");
-        empty.textContent = "No skins to remove.";
-        empty.style.cssText = "grid-column:1/-1;text-align:center;padding:12px;";
-        grid.appendChild(empty);
-      }
-      list.forEach(function (ch) {
-        var card = document.createElement("button");
-        card.type = "button";
-        card.style.cssText = "padding:4px;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:#fff;cursor:pointer;";
-        if (ch.thumb) {
-          var img = document.createElement("img");
-          img.src = ch.thumb;
-          img.style.cssText = "width:100%;height:auto;";
-          card.appendChild(img);
+      var localData = adminSelectedPlayerKey ? loadProfileFor(adminSelectedPlayerKey) : null;
+      var owned = (localData && Array.isArray(localData.unlocked)) ? localData.unlocked.slice() : [];
+      // try server profile for remote/owned list
+      var p = adminSelectedPlayerKey ? fetch("https://bababoy.stu5040.workers.dev/api/profiles/" + encodeURIComponent(adminSelectedPlayerKey)).then(function (r) { return r.json(); }).catch(function () { return null; }) : Promise.resolve(null);
+      p.then(function (sp) {
+        if (sp && Array.isArray(sp.unlocked)) {
+          sp.unlocked.forEach(function (s) { if (owned.indexOf(s) === -1) owned.push(s); });
         }
-        var nm = document.createElement("div");
-        nm.textContent = ch.name;
-        nm.style.cssText = "font-size:11px;text-align:center;margin-top:2px;";
-        card.appendChild(nm);
-        card.addEventListener("click", function () {
-          if (skinPickerMode === "remove") removeSkinFromPlayer(adminSelectedPlayerKey, ch.id);
-          else giveSkinToPlayer(adminSelectedPlayerKey, ch.id);
+        grid.innerHTML = "";
+        var list = (skinPickerMode === "remove") ? allCharacters().filter(function (ch) { return owned.indexOf(ch.id) !== -1; }) : allCharacters();
+        if (skinPickerMode === "remove" && list.length === 0) {
+          var empty = document.createElement("div");
+          empty.textContent = "No skins to remove.";
+          empty.style.cssText = "grid-column:1/-1;text-align:center;padding:12px;";
+          grid.appendChild(empty);
+        }
+        list.forEach(function (ch) {
+          var card = document.createElement("button");
+          card.type = "button";
+          card.style.cssText = "padding:4px;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:#fff;cursor:pointer;";
+          if (ch.thumb) {
+            var img = document.createElement("img");
+            img.src = ch.thumb;
+            img.style.cssText = "width:100%;height:auto;";
+            card.appendChild(img);
+          }
+          var nm = document.createElement("div");
+          nm.textContent = ch.name;
+          nm.style.cssText = "font-size:11px;text-align:center;margin-top:2px;";
+          card.appendChild(nm);
+          card.addEventListener("click", function () {
+            if (skinPickerMode === "remove") removeSkinFromPlayer(adminSelectedPlayerKey, ch.id);
+            else giveSkinToPlayer(adminSelectedPlayerKey, ch.id);
+          });
+          grid.appendChild(card);
         });
-        grid.appendChild(card);
       });
+      // skip the old synchronous block below by returning
     }
     m.hidden = false;
   }
@@ -10878,42 +10901,69 @@
   function giveSkinToPlayer(key, skinId) {
     if (!key) { toast("No player selected"); return; }
     var reg = loadRegistry();
-    if (!reg.users[key]) { toast("Player not found"); return; }
-    var data = loadProfileFor(key);
-    if (!data) data = { name: reg.users[key].name, coins: 0, best: 0, selected: "chicken", unlocked: [], records: [], updated: Date.now() };
-    if (!Array.isArray(data.unlocked)) data.unlocked = [];
-    if (data.unlocked.indexOf(skinId) === -1) data.unlocked.push(skinId);
-    saveProfileFor(key, data);
-    // if currently logged-in as this player, update local unlocked too
-    if (account && account.key === key) {
-      unlocked.add(skinId);
-      persist();
-    }
-    toast("Granted " + skinId + " to " + reg.users[key].name);
-    if (account && account.key === key) showCharacterUnlock(skinId);
-    closeSkinPicker();
+    var name = (reg.users[key] && reg.users[key].name) ? reg.users[key].name : key;
+    var url = "https://bababoy.stu5040.workers.dev/api/profiles/" + encodeURIComponent(key);
+    fetch(url).then(function (r) { return r.json(); }).then(function (sp) {
+      var unlockedArr = (sp && Array.isArray(sp.unlocked)) ? sp.unlocked.slice() : [];
+      if (unlockedArr.indexOf(skinId) === -1) unlockedArr.push(skinId);
+      // save locally if profile exists
+      var data = loadProfileFor(key);
+      if (data) {
+        if (!Array.isArray(data.unlocked)) data.unlocked = [];
+        if (data.unlocked.indexOf(skinId) === -1) data.unlocked.push(skinId);
+        saveProfileFor(key, data);
+      }
+      // save server
+      fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unlocked: unlockedArr }) }).catch(function () {});
+      if (account && account.key === key) {
+        unlocked.add(skinId);
+        persist();
+        showCharacterUnlock(skinId);
+      }
+      toast("Granted " + skinId + " to " + name);
+      closeSkinPicker();
+    }).catch(function () {
+      // fallback local
+      var data = loadProfileFor(key);
+      if (!data) data = { name: name, coins: 0, best: 0, selected: "chicken", unlocked: [], records: [], updated: Date.now() };
+      if (!Array.isArray(data.unlocked)) data.unlocked = [];
+      if (data.unlocked.indexOf(skinId) === -1) data.unlocked.push(skinId);
+      saveProfileFor(key, data);
+      toast("Granted " + skinId + " to " + name);
+      closeSkinPicker();
+    });
   }
   function removeSkinFromPlayer(key, skinId) {
     if (!key) { toast("No player selected"); return; }
-    var reg = loadRegistry();
-    if (!reg.users[key]) { toast("Player not found"); return; }
-    var data = loadProfileFor(key);
-    if (!data || !Array.isArray(data.unlocked)) { toast("No skins to remove"); closeSkinPicker(); return; }
-    var idx = data.unlocked.indexOf(skinId);
-    if (idx === -1) { toast("Player does not have " + skinId); closeSkinPicker(); return; }
-    // keep at least chicken
     if (skinId === "chicken") { toast("Cannot remove base character"); closeSkinPicker(); return; }
-    data.unlocked.splice(idx, 1);
-    if (data.selected === skinId) data.selected = "chicken";
-    saveProfileFor(key, data);
-    if (account && account.key === key) {
-      unlocked.delete(skinId);
-      if (selected === skinId) selected = "chicken";
-      persist();
-    }
-    toast("Removed " + skinId + " from " + reg.users[key].name);
-    closeSkinPicker();
-    renderPlayersList();
+    var reg = loadRegistry();
+    var name = (reg.users[key] && reg.users[key].name) ? reg.users[key].name : key;
+    var url = "https://bababoy.stu5040.workers.dev/api/profiles/" + encodeURIComponent(key);
+    fetch(url).then(function (r) { return r.json(); }).then(function (sp) {
+      var unlockedArr = (sp && Array.isArray(sp.unlocked)) ? sp.unlocked.slice() : [];
+      var idx = unlockedArr.indexOf(skinId);
+      if (idx === -1) { toast("Player does not have " + skinId); closeSkinPicker(); return; }
+      unlockedArr.splice(idx, 1);
+      var data = loadProfileFor(key);
+      if (data && Array.isArray(data.unlocked)) {
+        var i2 = data.unlocked.indexOf(skinId);
+        if (i2 !== -1) data.unlocked.splice(i2, 1);
+        if (data.selected === skinId) data.selected = "chicken";
+        saveProfileFor(key, data);
+      }
+      fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unlocked: unlockedArr }) }).catch(function () {});
+      if (account && account.key === key) {
+        unlocked.delete(skinId);
+        if (selected === skinId) selected = "chicken";
+        persist();
+      }
+      toast("Removed " + skinId + " from " + name);
+      closeSkinPicker();
+      renderPlayersList();
+    }).catch(function () {
+      toast("Failed");
+      closeSkinPicker();
+    });
   }
 
   document.addEventListener("keydown", function (e) {
