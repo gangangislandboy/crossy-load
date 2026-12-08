@@ -5382,6 +5382,7 @@
     { id: "ireya", name: "이이레", cost: 0, secret: true },
     { id: "toast", name: "Toast", cost: 0, secret: true },
     { id: "alien", name: "Alien", cost: 0, secret: true },
+    { id: "thief", name: "Thief", cost: 0, secret: true },
     { id: "elon", name: "Elon Musk", cost: 0, gacha: false, rarity: "legendary" },
     { id: "maxv", name: "Max Verstappen", cost: 0, gacha: false, rarity: "legendary" },
     { id: "kanye", name: "Kanye West", cost: 0, gacha: false, rarity: "legendary" },
@@ -6802,6 +6803,20 @@
     return g;
   }
 
+  function buildThief() {
+    var g = buildPerson({ skin: 0xf0c49c, shirt: 0x1e2a3a, pants: 0x2b2330, shoes: 0x12151a, hair: 0x2a1f1a, hairStyle: "short" });
+    // dark beanie
+    var beanie = piece(GS.ball(0.235, 16), mat(0x1e2a3a), 0, 0.862, 0.04, g);
+    beanie.scale.set(1.05, 0.72, 1.0);
+    // mask over face
+    piece(GS.box(0.22, 0.12, 0.12), mat(0x111111), 0, 0.8, -0.2, g).castShadow = false;
+    // money bag in hand
+    var bag = piece(GS.ball(0.11, 12), mat(0x8a6a3a), 0.24, 0.34, 0.12, g);
+    bag.scale.set(1.0, 1.15, 0.9);
+    piece(GS.cyl(0.03, 0.03, 0.08, 8), mat(0x5b3f28), 0.24, 0.46, 0.12, g);
+    return g;
+  }
+
   function buildNinja() {
     var g = buildPerson({ skin: 0xf2c9a4, shirt: 0x252b35, pants: 0x1b2028, shoes: 0x12151a, hair: 0x1d222a, hairStyle: "short" });
     piece(GS.cyl(0.235, 0.235, 0.075, 16), mat(0xb93b3b), 0, 0.905, 0.02, g).castShadow = false;
@@ -6926,6 +6941,7 @@
       case "ireya": return buildIreya();
       case "toast": return buildToast();
       case "alien": return buildAlien();
+      case "thief": return buildThief();
       case "elon": return buildElon();
       case "maxv": return buildMaxv();
       case "kanye": return buildKanye();
@@ -8090,6 +8106,11 @@
       for (var i = 0; i < row.cars.length; i++) {
         var car = row.cars[i];
         if (Math.abs(player.x - car.x) < car.len / 2 + 0.3) {
+          if (car.police && !unlocked.has("thief")) {
+            unlocked.add("thief");
+            persist();
+            (function () { setTimeout(function () { showCharacterUnlock("thief"); }, 1200); })();
+          }
           die("car");
           return;
         }
