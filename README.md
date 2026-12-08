@@ -1,4 +1,4 @@
-# Crossy Road (Open World)
+# bababoy road (Open World)
 
 단일 HTML 기반 크로시로드 스타일 게임. `dist/` 폴더가 배포 대상입니다.
 
