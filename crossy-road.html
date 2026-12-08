@@ -3915,6 +3915,8 @@
     freeWorld = null;
     freeCoins = [];
     freeObstacles = [];
+    freeFX = [];
+    freeShip = null;
     freePortals = [];
     freeBoxes = [];
     freeSigns = [];
@@ -3961,6 +3963,18 @@
     lastMoveAt = performance.now();
     spawnBurst(player.x, 0.05, player.z, [0xeaf4dc, 0xffffff, 0xd7e8c2], 3, 0.6, 0.04);
     return true;
+  }
+
+  function freeJump() {
+    if (!freeMode || state !== "free" || !player.alive || freeStep.active) return;
+    freeStep.active = true;
+    freeStep.t = 0;
+    freeStep.fromX = player.x;
+    freeStep.fromZ = player.z;
+    freeStep.toX = player.x;
+    freeStep.toZ = player.z;
+    freeStep.gap = FREE_STEP_GAP;
+    lastMoveAt = performance.now();
   }
 
   function finishFreeStep() {
@@ -4152,10 +4166,12 @@
     scene.add(freeWorld);
     freeTime = 0;
 
+    freeGroundMat = new THREE.MeshStandardMaterial({ color: 0x8ed14f, roughness: 1 });
     var meadow = new THREE.Mesh(
       new THREE.PlaneGeometry(384, 384),
-      new THREE.MeshStandardMaterial({ color: 0x8ed14f, roughness: 1 })
+      freeGroundMat
     );
+    meadow.userData.mat = meadowMat;
     meadow.rotation.x = -Math.PI / 2;
     meadow.position.y = -0.02;
     meadow.receiveShadow = true;
@@ -4310,10 +4326,6 @@
         cactus(Math.cos(a) * D, Math.sin(a) * D);
       }
       sphinx(Math.cos(Math.PI + Math.PI / 4) * D, Math.sin(Math.PI + Math.PI / 4) * D);
-      for (var i = 0; i < 4; i++) {
-        var a = -Math.PI / 2 + (i / 4) * Math.PI / 2 + Math.PI / 8; // SE (space)
-        planet(Math.cos(a) * D, Math.sin(a) * D);
-      }
       // snow patches on ground in snow quadrant
       for (var i = 0; i < 12; i++) {
         var a = Math.PI / 2 + Math.random() * Math.PI / 2;
@@ -4439,6 +4451,20 @@
       freeObstacles.push({ x: ix, z: iz, r: 9.5, kind: "island" });
     })();
 
+    // spaceship to the moon
+    (function () {
+      var sg = new THREE.Group();
+      var hull = piece(GS.cyl(0.9, 0.6, 2.4, 12), mat(0xc0c0c0), 0, 1.0, 0, sg);
+      hull.rotation.x = Math.PI / 2;
+      var dome = piece(GS.ball(0.7, 12), mat(0x6ec6ff, { transparent: true, opacity: 0.7 }), 0, 1.6, 0, sg);
+      var fin1 = piece(GS.box(0.1, 1.4, 0.8), mat(0xff7a1a), -1.0, 0.4, 0, sg);
+      var fin2 = piece(GS.box(0.1, 1.4, 0.8), mat(0xff7a1a), 1.0, 0.4, 0, sg);
+      sg.position.set(18, 0, 18);
+      freeWorld.add(sg);
+      freeShip = { x: 18, z: 18, cooldown: 0, group: sg, isReturn: false };
+      freeObstacles.push({ x: 18, z: 18, r: 1.5, kind: "ship" });
+    })();
+
     loadFreeSigns();
 
     playerGroup.visible = true;
@@ -4459,9 +4485,112 @@
     camera.lookAt(camTarget.x, camTarget.y, camTarget.z);
   }
 
+  function buildMoonWorld() {
+    clearFreeWorld();
+    freeWorld = new THREE.Group();
+    scene.add(freeWorld);
+    moonGroundMat = new THREE.MeshStandardMaterial({ color: 0x8a8a8a, roughness: 1 });
+    var ground = new THREE.Mesh(new THREE.PlaneGeometry(384, 384), moonGroundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.02;
+    ground.receiveShadow = true;
+    freeWorld.add(ground);
+    // craters
+    for (var i = 0; i < 40; i++) {
+      var ca = Math.random() * Math.PI * 2;
+      var cd = Math.random() * 120;
+      var cx = Math.cos(ca) * cd, cz = Math.sin(ca) * cd;
+      var crater = new THREE.Mesh(new THREE.CircleGeometry(1 + Math.random() * 4, 24), mat(0x6a6a6a, { roughness: 1 }));
+      crater.rotation.x = -Math.PI / 2;
+      crater.position.set(cx, 0.01, cz);
+      freeWorld.add(crater);
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(1 + Math.random() * 4, 0.15, 6, 24), mat(0x5a5a5a));
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(cx, 0.05, cz);
+      freeWorld.add(rim);
+    }
+    // rocks
+    for (var i = 0; i < 20; i++) {
+      var ra = Math.random() * Math.PI * 2;
+      var rd = 20 + Math.random() * 100;
+      var rx = Math.cos(ra) * rd, rz = Math.sin(ra) * rd;
+      var rock = new THREE.Mesh(GS.ball(0.3 + Math.random() * 0.6, 8), mat(0x7a7a7a));
+      rock.scale.set(1.2, 0.6, 1.0);
+      rock.position.set(rx, 0.2, rz);
+      freeWorld.add(rock);
+    }
+    // signs
+    freeSignGroup = new THREE.Group();
+    freeWorld.add(freeSignGroup);
+    loadFreeSigns();
+    // return spaceship
+    var ship = new THREE.Group();
+    var hull = piece(GS.cyl(0.9, 0.6, 2.4, 12), mat(0xc0c0c0), 0, 1.0, 0, ship);
+    hull.rotation.x = Math.PI / 2;
+    var dome = piece(GS.ball(0.7, 12), mat(0x6ec6ff, { transparent: true, opacity: 0.7 }), 0, 1.6, 0, ship);
+    var fin1 = piece(GS.box(0.1, 1.4, 0.8), mat(0xff7a1a), -1.0, 0.4, 0, ship);
+    var fin2 = piece(GS.box(0.1, 1.4, 0.8), mat(0xff7a1a), 1.0, 0.4, 0, ship);
+    ship.position.set(0, 0, 0);
+    freeWorld.add(ship);
+    freeShip = { x: 0, z: 0, cooldown: 0, group: ship, isReturn: true };
+    // alien monolith
+    var mono = new THREE.Mesh(GS.box(0.6, 2.4, 0.6), mat(0x39ff14, { emissive: 0x39ff14, emissiveIntensity: 0.6 }));
+    mono.position.set(0, 1.2, 40);
+    freeWorld.add(mono);
+    freeObstacles.push({ x: 0, z: 40, r: 1.5, kind: "monolith" });
+
+    playerGroup.visible = true;
+    blobShadow.visible = true;
+    player.x = 0; player.z = 0; player.hopH = 0; player.baseY = 0; player.row = 0; player.ride = null; player.alive = true; player.targetYaw = 0;
+    freeStep.active = false; freeStep.gap = 0;
+    playerGroup.position.set(0, 0, 0);
+    camTarget.set(0, 0.8, -2.0);
+    camera.position.copy(camTarget).add(camOffset);
+    camera.lookAt(camTarget.x, camTarget.y, camTarget.z);
+  }
+
+  function enterMoon() {
+    moonMode = true;
+    buildMoonWorld();
+    toast("Landed on the Moon");
+  }
+  function exitMoon() {
+    moonMode = false;
+    buildFreeWorld();
+    toast("Returned to Open World");
+  }
+
   function updateFreeWorld(dt) {
     if (!freeMode || state !== "free" || !player.alive) return;
     freeTime += dt;
+
+    // weather particles per zone
+    if (freeZone === "snow") {
+      if (Math.random() < 0.6) {
+        var flake = new THREE.Mesh(GS.ball(0.05, 6), mat(0xffffff, { transparent: true, opacity: 0.85 }));
+        flake.position.set(player.x + rand(-18, 18), 8 + rand(0, 4), player.z + rand(-18, 18));
+        freeWorld.add(flake);
+        freeFX.push({ mesh: flake, vx: rand(-0.3, 0.3), vy: -rand(1.2, 2.2), vz: rand(-0.3, 0.3), life: 6 });
+      }
+    } else if (freeZone === "desert") {
+      if (Math.random() < 0.4) {
+        var grain = new THREE.Mesh(GS.box(0.06, 0.02, 0.06), mat(0xe8d4a8, { transparent: true, opacity: 0.7 }));
+        grain.position.set(player.x + rand(-18, 18), rand(0.2, 1.5), player.z + rand(-18, 18));
+        freeWorld.add(grain);
+        freeFX.push({ mesh: grain, vx: rand(2, 4), vy: rand(-0.1, 0.1), vz: rand(-1, 1), life: 4 });
+      }
+    }
+    for (var fi = freeFX.length - 1; fi >= 0; fi--) {
+      var f = freeFX[fi];
+      f.mesh.position.x += f.vx * dt;
+      f.mesh.position.y += f.vy * dt;
+      f.mesh.position.z += f.vz * dt;
+      f.life -= dt;
+      if (f.life <= 0 || f.mesh.position.y < -0.5 || Math.hypot(f.mesh.position.x - player.x, f.mesh.position.z - player.z) > 28) {
+        freeWorld.remove(f.mesh);
+        freeFX.splice(fi, 1);
+      }
+    }
 
     if (freeStep.active) {
       freeStep.t += dt;
@@ -4469,8 +4598,7 @@
       var ease = p * p * (3 - 2 * p);
       player.x = freeStep.fromX + (freeStep.toX - freeStep.fromX) * ease;
       player.z = freeStep.fromZ + (freeStep.toZ - freeStep.fromZ) * ease;
-      var hopMul = (freeZone === "space") ? 2.4 : 1;
-      player.hopH = Math.sin(p * Math.PI) * 0.11 * hopMul;
+      player.hopH = Math.sin(p * Math.PI) * 0.11;
       if (p >= 1) finishFreeStep();
     } else {
       if (freeStep.gap > 0) freeStep.gap = Math.max(0, freeStep.gap - dt);
@@ -4549,21 +4677,52 @@
 
     // themed zones by distance/quadrant
     var dist = Math.hypot(player.x, player.z);
-    var newZone = "meadow";
-    if (dist > 90) {
-      if (player.x >= 0 && player.z >= 0) newZone = "lava";
-      else if (player.x < 0 && player.z >= 0) newZone = "snow";
-      else if (player.x >= 0 && player.z < 0) newZone = "space";
-      else newZone = "desert";
+    var newZone = moonMode ? "moon" : "meadow";
+    if (!moonMode) {
+    if (dist > 70) {
+      if (player.z >= 0) {
+        newZone = (player.x >= 0) ? "lava" : "snow";
+      } else {
+        newZone = "desert";
+      }
     } else if (dist > 30) {
       newZone = "outskirts";
     }
+    }
     if (newZone !== freeZone) {
       freeZone = newZone;
-      var fogColors = { meadow: 0xc3e7ff, outskirts: 0xd8e4c8, lava: 0xff8a65, snow: 0xeaf4ff, space: 0x0a0a2a, desert: 0xf5e6c8 };
+      var fogColors = { meadow: 0xc3e7ff, outskirts: 0xd8e4c8, lava: 0xff8a65, snow: 0xeaf4ff, space: 0x0a0a2a, desert: 0xf5e6c8, moon: 0x1a1a2a };
       scene.fog.color.setHex(fogColors[newZone] || 0xc3e7ff);
-      var names = { meadow: "Meadow", outskirts: "Outskirts", lava: "Lava Zone", snow: "Snowfield (slippery)", space: "Space (low gravity)", desert: "Desert" };
+      if (!moonMode) {
+      var groundColors = { meadow: 0x8ed14f, outskirts: 0xb6d98a, lava: 0x5a2a1a, snow: 0xf0f4fa, desert: 0xe8d4a8 };
+      if (freeGroundMat) freeGroundMat.color.setHex(groundColors[newZone] || 0x8ed14f);
+      }
+      var names = { meadow: "Meadow", outskirts: "Outskirts", lava: "Lava Zone", snow: "Snowfield (slippery)", desert: "Desert", moon: "Moon" };
       toast(names[newZone]);
+    }
+
+    // spaceship interaction
+    if (freeShip) {
+      if (freeShip.cooldown > 0) freeShip.cooldown -= dt;
+      var sd = Math.hypot(player.x - freeShip.x, player.z - freeShip.z);
+      if (sd < 2.5 && freeShip.cooldown <= 0) {
+        freeShip.cooldown = 4;
+        if (coins >= 20) {
+          coins -= 20;
+          persist();
+          updateMenuStats();
+          toast("Boarding spaceship...");
+          if (freeShip.isReturn) exitMoon(); else enterMoon();
+        } else {
+          toast("Need 20 coins to ride the spaceship");
+        }
+      }
+    }
+    // alien unlock on moon (monolith)
+    if (moonMode && !alienUnlocked && Math.hypot(player.x - 0, player.z - 40) < 2.5) {
+      alienUnlocked = true;
+      if (!unlocked.has("alien")) { unlocked.add("alien"); persist(); showCharacterUnlock("alien"); }
+      toast("Alien unlocked!");
     }
 
     // minimap
@@ -4576,14 +4735,30 @@
       var scale = W / 360; // 360 world units across
       function w2c(x, z) { return { x: (x + 180) * scale, y: (z + 180) * scale }; }
       var cx = W / 2, cy = H / 2;
+      if (moonMode) {
+        ctx.fillStyle = "#8a8a8a";
+        ctx.beginPath(); ctx.arc(cx, cy, 120 * scale, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#6a6a6a";
+        for (var ci = 0; ci < 12; ci++) {
+          var a = ci * 0.5; var r = (30 + ci * 8) * scale;
+          ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, (2 + (ci % 3)) * scale, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = "#ff7a1a";
+        ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#39ff14";
+        ctx.beginPath(); ctx.arc(cx, cy - 40 * scale, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ff5500";
+        ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+        return;
+      }
       // zone fills (efficient: concentric + quadrants)
       // meadow center
       ctx.fillStyle = "#bfe3a0"; ctx.beginPath(); ctx.arc(cx, cy, 30 * scale, 0, Math.PI * 2); ctx.fill();
       // outskirts annulus
-      ctx.fillStyle = "#d8e4c8"; ctx.beginPath(); ctx.arc(cx, cy, 90 * scale, 0, Math.PI * 2); ctx.arc(cx, cy, 30 * scale, 0, Math.PI * 2, true); ctx.fill();
+      ctx.fillStyle = "#d8e4c8"; ctx.beginPath(); ctx.arc(cx, cy, 70 * scale, 0, Math.PI * 2); ctx.arc(cx, cy, 30 * scale, 0, Math.PI * 2, true); ctx.fill();
       // outer quadrants
       var R = 180 * scale;
-      var r0 = 90 * scale;
+      var r0 = 70 * scale;
       var quads = [
         { a0: -Math.PI/2, a1: 0, color: "#ff8a65" }, // NE lava (x>=0,z>=0? note canvas y=z) -> adjust below
       ];
@@ -4771,6 +4946,7 @@
     { id: "phoenix", name: "Phoenix", cost: 0, gacha: true, rarity: "legendary" },
     { id: "ireya", name: "이이레", cost: 0, secret: true },
     { id: "toast", name: "Toast", cost: 0, secret: true },
+    { id: "alien", name: "Alien", cost: 0, secret: true },
     { id: "elon", name: "Elon Musk", cost: 0, gacha: false, rarity: "legendary" },
     { id: "maxv", name: "Max Verstappen", cost: 0, gacha: false, rarity: "legendary" },
     { id: "kanye", name: "Kanye West", cost: 0, gacha: false, rarity: "legendary" },
@@ -6524,12 +6700,19 @@
 
   var freeMode = false;
   var freeWorld = null;
+  var freeGroundMat = null;
+  var moonMode = false;
+  var moonWorld = null;
+  var moonGroundMat = null;
+  var freeShip = null;
+  var alienUnlocked = false;
   var freeCoins = [];
   var freeObstacles = [];
   var freeTime = 0;
   var freeMove = { x: 0, z: 0 };
   var freeStep = { active: false, t: 0, gap: 0, fromX: 0, fromZ: 0, toX: 0, toZ: 0 };
   var freeSigns = [];
+  var freeFX = [];
   var freeZone = "meadow";
   var freePortals = [];
   var freeBoxes = [];
@@ -6988,7 +7171,7 @@
     keyState.up = keyState.down = keyState.left = keyState.right = false;
     freeMove.x = freeMove.z = 0;
 
-    if (freeMode) buildFreeWorld();
+    if (freeMode) { if (moonMode) buildMoonWorld(); else buildFreeWorld(); }
     else ensureRows(0);
 
     camTarget.set(0, 0.8, -2.2);
@@ -10488,6 +10671,7 @@
       else if (k === "arrowdown" || k === "s") { e.preventDefault(); keyState.down = true; beginFreeStep(0, 1); }
       else if (k === "arrowleft" || k === "a") { e.preventDefault(); keyState.left = true; beginFreeStep(-1, 0); }
       else if (k === "arrowright" || k === "d") { e.preventDefault(); keyState.right = true; beginFreeStep(1, 0); }
+      else if (k === " " || k === "space") { e.preventDefault(); freeJump(); }
       return;
     }
     if (k === "arrowup" || k === "w") { e.preventDefault(); requestHop(0, -1); }
