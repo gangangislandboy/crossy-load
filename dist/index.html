@@ -3965,6 +3965,23 @@
     return true;
   }
 
+  function tryBoardShip() {
+    if (!freeMode || state !== "free" || !player.alive) return;
+    if (!freeShip) { toast("No spaceship nearby"); return; }
+    var sd = Math.hypot(player.x - freeShip.x, player.z - freeShip.z);
+    if (sd > 2.5) { toast("Move closer to the spaceship"); return; }
+    if (freeShip.cooldown > 0) return;
+    freeShip.cooldown = 5;
+    if (coins < 20) { toast("Need 20 coins"); return; }
+    coins -= 20;
+    persist();
+    updateMenuStats();
+    // flame burst on departure
+    spawnBurst(freeShip.x, 0.6, freeShip.z, [0xff7a1a, 0xffd23f, 0xff3b00], 28, 3.0, 0.09);
+    toast("Departing...");
+    if (freeShip.isReturn) exitMoon(); else enterMoon();
+  }
+
   function freeJump() {
     if (!freeMode || state !== "free" || !player.alive || freeStep.active) return;
     freeStep.active = true;
@@ -4537,18 +4554,54 @@
       freeObstacles.push({ x: ix, z: iz, r: 9.5, kind: "island" });
     })();
 
-    // spaceship to the moon
+    // spaceship to the moon (high quality)
     (function () {
       var sg = new THREE.Group();
-      var hull = piece(GS.cyl(0.9, 0.6, 2.4, 12), mat(0xc0c0c0), 0, 1.0, 0, sg);
+      var hullMat = mat(0xd8d8e0, { metalness: 0.6, roughness: 0.3 });
+      var accent = mat(0xff7a1a, { emissive: 0xff5500, emissiveIntensity: 0.4 });
+      var glass = mat(0x6ec6ff, { transparent: true, opacity: 0.75, metalness: 0.2, roughness: 0.1 });
+      // main hull
+      var hull = piece(GS.cyl(1.0, 0.65, 3.0, 24), hullMat, 0, 1.2, 0, sg);
       hull.rotation.x = Math.PI / 2;
-      var dome = piece(GS.ball(0.7, 12), mat(0x6ec6ff, { transparent: true, opacity: 0.7 }), 0, 1.6, 0, sg);
-      var fin1 = piece(GS.box(0.1, 1.4, 0.8), mat(0xff7a1a), -1.0, 0.4, 0, sg);
-      var fin2 = piece(GS.box(0.1, 1.4, 0.8), mat(0xff7a1a), 1.0, 0.4, 0, sg);
+      // nose cone
+      var nose = piece(GS.cone(0.65, 1.4, 24), hullMat, 0, 1.2, -2.2, sg);
+      nose.rotation.x = -Math.PI / 2;
+      // cockpit dome
+      var dome = piece(GS.ball(0.7, 20), glass, 0, 1.7, -0.6, sg);
+      dome.scale.set(1.0, 0.7, 1.2);
+      // wings
+      var w1 = piece(GS.box(0.08, 0.15, 1.6), hullMat, -1.3, 0.9, 0.2, sg);
+      w1.rotation.z = 0.15;
+      var w2 = piece(GS.box(0.08, 0.15, 1.6), hullMat, 1.3, 0.9, 0.2, sg);
+      w2.rotation.z = -0.15;
+      // tail fins
+      var f1 = piece(GS.box(0.06, 1.0, 0.7), accent, -0.9, 0.3, 1.6, sg);
+      var f2 = piece(GS.box(0.06, 1.0, 0.7), accent, 0.9, 0.3, 1.6, sg);
+      // engine nozzle
+      var nozzle = piece(GS.cyl(0.45, 0.3, 0.6, 16), mat(0x3a3a3a), 0, 0.7, 1.8, sg);
+      nozzle.rotation.x = Math.PI / 2;
+      // antenna
+      piece(GS.cyl(0.02, 0.02, 0.8, 6), mat(0x999999), 0, 2.2, -0.2, sg);
+      var tip = piece(GS.ball(0.05, 8), mat(0xff3b3b, { emissive: 0xff3b3b, emissiveIntensity: 1.5 }), 0, 2.6, -0.2, sg);
+      // landing legs
+      for (var li = 0; li < 3; li++) {
+        var la = li * (Math.PI * 2 / 3);
+        var lx = Math.cos(la) * 0.9, lz = Math.sin(la) * 0.9;
+        var leg = piece(GS.cyl(0.05, 0.05, 0.9, 6), mat(0x666666), lx, 0.45, lz, sg);
+        leg.rotation.x = Math.atan2(lz, 0);
+        leg.rotation.z = Math.atan2(lx, 0);
+        var foot = piece(GS.ball(0.12, 8), mat(0x444444), lx * 1.4, 0.05, lz * 1.4, sg);
+      }
+      // running lights
+      for (var ri = 0; ri < 4; ri++) {
+        var ra = ri * Math.PI / 2;
+        var rl = piece(GS.ball(0.06, 6), mat(0x39ff14, { emissive: 0x39ff14, emissiveIntensity: 2 }), Math.cos(ra) * 1.0, 1.2, Math.sin(ra) * 0.5, sg);
+      }
       sg.position.set(18, 0, 18);
+      sg.rotation.y = Math.PI / 4;
       freeWorld.add(sg);
-      freeShip = { x: 18, z: 18, cooldown: 0, group: sg, isReturn: false };
-      freeObstacles.push({ x: 18, z: 18, r: 1.5, kind: "ship" });
+      freeShip = { x: 18, z: 18, cooldown: 0, group: sg, isReturn: false, prompted: false };
+      freeObstacles.push({ x: 18, z: 18, r: 2.0, kind: "ship" });
     })();
 
     loadFreeSigns();
@@ -4609,16 +4662,43 @@
     freeSignGroup = new THREE.Group();
     freeWorld.add(freeSignGroup);
     loadFreeSigns();
-    // return spaceship
-    var ship = new THREE.Group();
-    var hull = piece(GS.cyl(0.9, 0.6, 2.4, 12), mat(0xc0c0c0), 0, 1.0, 0, ship);
-    hull.rotation.x = Math.PI / 2;
-    var dome = piece(GS.ball(0.7, 12), mat(0x6ec6ff, { transparent: true, opacity: 0.7 }), 0, 1.6, 0, ship);
-    var fin1 = piece(GS.box(0.1, 1.4, 0.8), mat(0xff7a1a), -1.0, 0.4, 0, ship);
-    var fin2 = piece(GS.box(0.1, 1.4, 0.8), mat(0xff7a1a), 1.0, 0.4, 0, ship);
-    ship.position.set(0, 0, 0);
-    freeWorld.add(ship);
-    freeShip = { x: 0, z: 0, cooldown: 0, group: ship, isReturn: true };
+    // return spaceship (high quality)
+    (function () {
+      var sg = new THREE.Group();
+      var hullMat = mat(0xd8d8e0, { metalness: 0.6, roughness: 0.3 });
+      var accent = mat(0xff7a1a, { emissive: 0xff5500, emissiveIntensity: 0.4 });
+      var glass = mat(0x6ec6ff, { transparent: true, opacity: 0.75, metalness: 0.2, roughness: 0.1 });
+      var hull = piece(GS.cyl(1.0, 0.65, 3.0, 24), hullMat, 0, 1.2, 0, sg);
+      hull.rotation.x = Math.PI / 2;
+      var nose = piece(GS.cone(0.65, 1.4, 24), hullMat, 0, 1.2, -2.2, sg);
+      nose.rotation.x = -Math.PI / 2;
+      var dome = piece(GS.ball(0.7, 20), glass, 0, 1.7, -0.6, sg);
+      dome.scale.set(1.0, 0.7, 1.2);
+      var w1 = piece(GS.box(0.08, 0.15, 1.6), hullMat, -1.3, 0.9, 0.2, sg);
+      w1.rotation.z = 0.15;
+      var w2 = piece(GS.box(0.08, 0.15, 1.6), hullMat, 1.3, 0.9, 0.2, sg);
+      w2.rotation.z = -0.15;
+      var f1 = piece(GS.box(0.06, 1.0, 0.7), accent, -0.9, 0.3, 1.6, sg);
+      var f2 = piece(GS.box(0.06, 1.0, 0.7), accent, 0.9, 0.3, 1.6, sg);
+      var nozzle = piece(GS.cyl(0.45, 0.3, 0.6, 16), mat(0x3a3a3a), 0, 0.7, 1.8, sg);
+      nozzle.rotation.x = Math.PI / 2;
+      piece(GS.cyl(0.02, 0.02, 0.8, 6), mat(0x999999), 0, 2.2, -0.2, sg);
+      piece(GS.ball(0.05, 8), mat(0xff3b3b, { emissive: 0xff3b3b, emissiveIntensity: 1.5 }), 0, 2.6, -0.2, sg);
+      for (var li = 0; li < 3; li++) {
+        var la = li * (Math.PI * 2 / 3);
+        var lx = Math.cos(la) * 0.9, lz = Math.sin(la) * 0.9;
+        var leg = piece(GS.cyl(0.05, 0.05, 0.9, 6), mat(0x666666), lx, 0.45, lz, sg);
+        var foot = piece(GS.ball(0.12, 8), mat(0x444444), lx * 1.4, 0.05, lz * 1.4, sg);
+      }
+      for (var ri = 0; ri < 4; ri++) {
+        var ra = ri * Math.PI / 2;
+        piece(GS.ball(0.06, 6), mat(0x39ff14, { emissive: 0x39ff14, emissiveIntensity: 2 }), Math.cos(ra) * 1.0, 1.2, Math.sin(ra) * 0.5, sg);
+      }
+      sg.position.set(0, 0, 0);
+      sg.rotation.y = Math.PI;
+      freeWorld.add(sg);
+      freeShip = { x: 0, z: 0, cooldown: 0, group: sg, isReturn: true, prompted: false };
+    })();
     // alien monolith
     var mono = new THREE.Mesh(GS.box(0.6, 2.4, 0.6), mat(0x39ff14, { emissive: 0x39ff14, emissiveIntensity: 0.6 }));
     mono.position.set(0, 1.2, 40);
@@ -4815,21 +4895,18 @@
       toast(names[newZone]);
     }
 
-    // spaceship interaction
+    // spaceship proximity prompt
     if (freeShip) {
       if (freeShip.cooldown > 0) freeShip.cooldown -= dt;
       var sd = Math.hypot(player.x - freeShip.x, player.z - freeShip.z);
-      if (sd < 2.5 && freeShip.cooldown <= 0) {
-        freeShip.cooldown = 4;
-        if (coins >= 20) {
-          coins -= 20;
-          persist();
-          updateMenuStats();
-          toast("Boarding spaceship...");
-          if (freeShip.isReturn) exitMoon(); else enterMoon();
-        } else {
-          toast("Need 20 coins to ride the spaceship");
+      if (sd < 2.5) {
+        if (!freeShip.prompted) {
+          freeShip.prompted = true;
+          if (coins >= 20) toast("Press E to ride to " + (freeShip.isReturn ? "Open World" : "Moon") + " (20 coins)");
+          else toast("Need 20 coins to ride the spaceship");
         }
+      } else {
+        freeShip.prompted = false;
       }
     }
     // alien unlock on moon (monolith)
@@ -7932,6 +8009,10 @@
     setCharacterModel(id);
     updateHud();
     renderCharGrid();
+    // in open world, keep the change local to the open world (no game start)
+    if (freeMode) {
+      toast(ch.name + " equipped (open world)");
+    }
   }
 
   function openGacha() {
@@ -10792,6 +10873,7 @@
       else if (k === "arrowleft" || k === "a") { e.preventDefault(); keyState.left = true; beginFreeStep(-1, 0); }
       else if (k === "arrowright" || k === "d") { e.preventDefault(); keyState.right = true; beginFreeStep(1, 0); }
       else if (k === " " || k === "space") { e.preventDefault(); freeJump(); }
+      else if (k === "e") { e.preventDefault(); tryBoardShip(); }
       return;
     }
     if (k === "arrowup" || k === "w") { e.preventDefault(); requestHop(0, -1); }
