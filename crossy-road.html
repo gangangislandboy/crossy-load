@@ -9998,22 +9998,17 @@
     var winnerName = "";
     racePlayers.forEach(function (p) { if (p.id === winnerId) winnerName = p.name; });
     raceResultTitle.textContent = disconnected ? "Match ended" : (youWin ? "You win!" : (winnerName ? winnerName + " wins!" : "Time's up!"));
-    raceResultLine.textContent = "Winner: " + (winnerName || "-") + " (" + (racePlayers.length ? Math.max.apply(null, racePlayers.map(function (p) { return p.best || 0; })) : 0) + " rows)";
-    raceRematch.hidden = !!disconnected;
+    raceResultLine.textContent = "Winner: " + (winnerName || "-") + " (" + (racePlayers.length ? Math.max.apply(null, racePlayers.map(function (p) { return p.best || 0; })) : 0) + " rows)" + (raceHost ? "" : "  —  Waiting for host to rematch");
+    raceRematch.hidden = !!disconnected || !raceHost;
     raceRematch.disabled = false;
-    raceRematch.textContent = raceHost ? "Rematch" : "Ask for rematch";
+    raceRematch.textContent = "Rematch";
     raceResultLeave.hidden = false;
   }
 
   function raceRequestRematch() {
     if (!raceOver) return;
-    if (raceHost) {
-      raceStartRound();
-    } else {
-      raceSend({ t: "rematchRequest" });
-      raceRematch.disabled = true;
-      raceResultLine.textContent = "Waiting for the host...";
-    }
+    if (!raceHost) return; // only the room creator can rematch
+    raceStartRound();
   }
 
   function raceLeave() {
