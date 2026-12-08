@@ -6931,14 +6931,49 @@
       eyebrows: true, nose: true
     });
 
-    // short dark hair
-    var cap = piece(GS.ball(0.242, 18), hair, 0, 1.062, 0.045, g);
-    cap.scale.set(1.05, 0.72, 0.98);
+    // short dark hair with volume (layered, like the reference photo)
+    var hairDark = mat(0x120d09);
+    var hairMid = mat(0x2a2018);
+    var crown = piece(GS.ball(0.255, 24), hairDark, 0, 1.07, 0.03, g);
+    crown.scale.set(1.08, 0.82, 1.02);
+    var backHair = piece(GS.ball(0.23, 20), hairDark, 0, 0.95, 0.16, g);
+    backHair.scale.set(0.98, 0.86, 0.62);
+    var nape = piece(GS.ball(0.13, 12), hairDark, 0, 0.82, 0.22, g);
+    nape.scale.set(1.1, 0.7, 0.55);
     [-1, 1].forEach(function (s) {
-      var side = piece(GS.ball(0.105, 10), hair, s * 0.21, 1.03, 0.02, g);
-      side.scale.set(0.72, 0.82, 0.82);
+      var side = piece(GS.ball(0.12, 14), hairDark, s * 0.225, 1.0, 0.02, g);
+      side.scale.set(0.72, 0.9, 0.85);
+      var sideburn = piece(GS.box(0.045, 0.12, 0.06), hairDark, s * 0.23, 0.9, 0.01, g);
+      sideburn.castShadow = false;
     });
-    piece(GS.ball(0.13, 12), hair, 0, 0.98, 0.18, g).scale.set(0.95, 0.7, 0.7);
+    // top volume locks
+    for (var hi = 0; hi < 6; hi++) {
+      var tx = (hi - 2.5) * 0.075;
+      var tuft = piece(GS.cone(0.055, 0.17, 5), hi % 2 ? hairMid : hairDark, tx, 1.15, -0.04 + Math.abs(hi - 2.5) * 0.02, g);
+      tuft.rotation.z = (hi - 2.5) * 0.22;
+      tuft.rotation.x = -0.2;
+      tuft.castShadow = false;
+    }
+    // front hairline / bangs
+    for (var fi = 0; fi < 5; fi++) {
+      var bang = piece(GS.cone(0.04, 0.1, 5), fi % 2 ? hairMid : hairDark, (fi - 2) * 0.06, 1.06, -0.22, g);
+      bang.rotation.z = Math.PI - (fi - 2) * 0.18;
+      bang.rotation.x = 0.1;
+      bang.castShadow = false;
+    }
+    // side top locks
+    [-1, 1].forEach(function (s) {
+      var sideLock = piece(GS.cone(0.045, 0.16, 5), hairMid, s * 0.18, 1.1, -0.12, g);
+      sideLock.rotation.z = s * 0.6;
+      sideLock.rotation.x = 0.25;
+      sideLock.castShadow = false;
+    });
+    // nape strands
+    for (var ni = 0; ni < 3; ni++) {
+      var napeLock = piece(GS.cone(0.04, 0.1, 5), ni % 2 ? hairMid : hairDark, (ni - 1) * 0.07, 0.86, 0.2, g);
+      napeLock.rotation.z = Math.PI + (ni - 1) * 0.15;
+      napeLock.castShadow = false;
+    }
 
     // muscular arms
     [-1, 1].forEach(function (s) {
