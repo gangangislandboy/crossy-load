@@ -9205,14 +9205,15 @@
     if (!isFinite(camTarget.x)) camTarget.x = 0;
     if (!isFinite(camTarget.y)) camTarget.y = 0.8;
     if (!isFinite(camTarget.z)) camTarget.z = 0;
-    camera.up.set(0, 1, 0);
     if (freeMode && !moonMode) {
+      camera.up.set(0, 0, -1);
       camera.position.set(
         camTarget.x,
         camTarget.y + 24,
         camTarget.z
       );
     } else {
+      camera.up.set(0, 1, 0);
       camera.position.set(
         camTarget.x + camOffset.x,
         camTarget.y + camOffset.y,
