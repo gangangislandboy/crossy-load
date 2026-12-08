@@ -3794,12 +3794,7 @@
       var carColor = isMusic ? pick([0xff5ea8, 0x7c5cff, 0x00d4ff, 0xffd93d]) : pick(CAR_COLORS);
       var car = buildVehicle(len, carDir, carColor, isTruck ? "truck" : "car");
       car.position.set(x, 0, 0);
-      if (isMusic) {
-        // floating music note above the car
-        var noteStem = piece(GS.box(0.06, 0.42, 0.06), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 }), 0, 1.1, 0, car); noteStem.userData = { note: true };
-        var noteHead = piece(GS.cyl(0.12, 0.12, 0.1, 12), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 }), 0, 0.86, 0, car); noteHead.userData = { note: true }; noteHead.rotation.x = Math.PI / 2;
-        var noteFlag = piece(GS.box(0.28, 0.06, 0.06), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 }), 0.12, 1.3, 0, car); noteFlag.userData = { note: true };
-      }
+      // music cars no longer show a floating note (removed on request)
       row.group.add(car);
       row.cars.push({ x: x, len: len, dir: carDir, speed: carSpeed, mesh: car, music: isMusic, audio: null, notePhase: Math.random() * 6 });
     }
