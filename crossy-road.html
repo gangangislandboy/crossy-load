@@ -3739,12 +3739,10 @@
     var base = piece(GS.box(ROW_W, 0.5, 1), roadMat, 0, -0.25, 0, row.group);
     base.castShadow = false;
 
-    var dir = Math.random() < 0.5 ? 1 : -1;
     var diff = difficultyAt(row.index);
     piece(GS.box(ROW_W, 0.12, 0.09), mat(0xd6d2c2), 0, 0.045, -0.46, row.group).castShadow = false;
     piece(GS.box(ROW_W, 0.12, 0.09), mat(0xd6d2c2), 0, 0.045, 0.46, row.group).castShadow = false;
 
-    var speed = rand(1.6, 3.1) + diff * 1.2;
     var count = 4 + (Math.random() < 0.55 ? 1 : 0) + (diff > 0.45 && Math.random() < 0.45 ? 1 : 0);
     var gap = LANE_SPAN / count;
     var off = Math.random() * gap;
@@ -3752,11 +3750,22 @@
     for (var i = 0; i < count; i++) {
       var x = -LANE_SPAN / 2 + off + i * gap + rand(-1, 1);
       var roll = Math.random();
-      var len = roll < 0.2 ? 2.6 : roll < 0.45 ? 1.9 : 1.4;
-      var car = buildVehicle(len, dir, pick(CAR_COLORS), roll < 0.2 ? "truck" : "car");
+      var isTruck = roll < 0.22;
+      var len = isTruck ? rand(3.2, 3.9) : (roll < 0.5 ? rand(1.7, 2.1) : rand(1.3, 1.6));
+      var carDir = Math.random() < 0.5 ? 1 : -1;
+      var carSpeed = rand(1.3, 3.4) + diff * rand(0.5, 1.3);
+      var isMusic = Math.random() < 0.13;
+      var carColor = isMusic ? pick([0xff5ea8, 0x7c5cff, 0x00d4ff, 0xffd93d]) : pick(CAR_COLORS);
+      var car = buildVehicle(len, carDir, carColor, isTruck ? "truck" : "car");
       car.position.set(x, 0, 0);
+      if (isMusic) {
+        // floating music note above the car
+        var noteStem = piece(GS.box(0.06, 0.42, 0.06), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 }), 0, 1.1, 0, car); noteStem.userData = { note: true };
+        var noteHead = piece(GS.cyl(0.12, 0.12, 0.1, 12), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 }), 0, 0.86, 0, car); noteHead.userData = { note: true }; noteHead.rotation.x = Math.PI / 2;
+        var noteFlag = piece(GS.box(0.28, 0.06, 0.06), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.6 }), 0.12, 1.3, 0, car); noteFlag.userData = { note: true };
+      }
       row.group.add(car);
-      row.cars.push({ x: x, len: len, dir: dir, speed: speed, mesh: car });
+      row.cars.push({ x: x, len: len, dir: carDir, speed: carSpeed, mesh: car, music: isMusic, audio: null, notePhase: Math.random() * 6 });
     }
 
     // 1% chance: a rare supercar appears on this road row
@@ -3768,6 +3777,9 @@
       row.group.add(scMesh);
       row.supercar = { x: scX, dir: scDir, speed: 1.0, mesh: scMesh, collected: false };
     }
+
+    // rare police car event pending (triggered when player reaches this row)
+    if (Math.random() < 0.018) row.policePending = true;
   }
 
   function buildWater(row) {
@@ -5168,6 +5180,36 @@
         -dir * (len / 2 - 0.01), 0.44, 0, g).castShadow = false;
     }
 
+    return g;
+  }
+
+  function buildPoliceCar(len, dir) {
+    var g = new THREE.Group();
+    var wheelGeo = GS.cyl(0.17, 0.17, 0.14, 10);
+    var wheelMat = mat(0x2b2f33);
+    var axles = [-len / 2 + 0.32, len / 2 - 0.32];
+    for (var a = 0; a < axles.length; a++) {
+      for (var s = 0; s < 2; s++) {
+        var w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(axles[a], 0.17, s ? 0.35 : -0.35);
+        w.castShadow = true;
+        g.add(w);
+      }
+    }
+    // white body
+    piece(GS.box(len, 0.34, 0.82), mat(0xffffff), 0, 0.42, 0, g);
+    piece(GS.box(len * 0.56, 0.28, 0.72), mat(0x2b3a47, { metalness: 0.25, roughness: 0.3 }), 0, 0.68, 0, g);
+    piece(GS.box(len * 0.56, 0.07, 0.74), mat(0xffffff), 0, 0.84, 0, g);
+    // light bar
+    piece(GS.box(0.55, 0.12, 0.72), mat(0x111111), 0, 0.86, 0, g);
+    var blueLight = piece(GS.box(0.24, 0.1, 0.3), mat(0x3aa0ff, { emissive: 0x3aa0ff, emissiveIntensity: 1.4 }), -0.13, 0.93, 0, g);
+    var redLight = piece(GS.box(0.24, 0.1, 0.3), mat(0xff2a2a, { emissive: 0xff2a2a, emissiveIntensity: 1.4 }), 0.13, 0.93, 0, g);
+    blueLight.userData = { policeLight: "blue" };
+    redLight.userData = { policeLight: "red" };
+    // headlights / taillights
+    piece(GS.box(0.16, 0.09, 0.66), mat(0xfff3c4, { emissive: 0xffe08a, emissiveIntensity: 0.7 }), dir * (len / 2 - 0.01), 0.42, 0, g);
+    piece(GS.box(0.05, 0.1, 0.62), mat(0xd8402f, { emissive: 0x7a170e, emissiveIntensity: 0.7 }), -dir * (len / 2 - 0.01), 0.44, 0, g).castShadow = false;
     return g;
   }
 
@@ -7122,7 +7164,8 @@
   var deathKind = "";
   var shake = 0;
   var pendingMove = null;
-  var particleList = [];
+     var particleList = [];
+   var flashList = [];
   var rippleList = [];
   var lastFrame = 0;
   var lastMoveAt = 0;
@@ -7553,6 +7596,7 @@
   // ---------------------------------------------------------------
 
   function resetRun() {
+    stopAllCarAudio();
     rows.forEach(function (row) { scene.remove(row.group); });
     rows.clear();
 
@@ -7847,14 +7891,113 @@
     }
   }
 
+  var audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+    }
+    if (audioCtx && audioCtx.state === "suspended") { try { audioCtx.resume(); } catch (e) {} }
+    return audioCtx;
+  }
+  function stopCarAudio(car) {
+    if (car && car.audio) {
+      try { car.audio.osc.stop(); } catch (e) {}
+      try { car.audio.gain.disconnect(); } catch (e) {}
+      car.audio = null;
+    }
+  }
+  function updateCarAudio(car, row) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var playerRow = Math.round(-player.z);
+    var sameRow = (row.index === playerRow);
+    var dist = Math.abs(car.x - player.x);
+    var shouldPlay = sameRow && dist < 9 && state === "playing";
+    if (shouldPlay) {
+      if (!car.audio) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "square";
+        gain.gain.value = 0.0001;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        car.audio = { osc: osc, gain: gain, nextTime: ctx.currentTime, noteIdx: 0 };
+      }
+      var a = car.audio;
+      var now = ctx.currentTime;
+      if (a.nextTime < now) a.nextTime = now;
+      var notes = car.siren
+        ? [880.0, 660.0, 880.0, 660.0]
+        : [523.25, 587.33, 659.25, 698.46, 783.99, 698.46, 659.25, 587.33, 523.25, 392.0];
+      var step = car.siren ? 0.12 : 0.19;
+      var dur = car.siren ? 0.1 : 0.16;
+      while (a.nextTime < now + 0.35) {
+        var freq = notes[a.noteIdx % notes.length];
+        a.osc.frequency.setValueAtTime(freq, a.nextTime);
+        a.gain.gain.cancelScheduledValues(a.nextTime);
+        a.gain.gain.setValueAtTime(0.07, a.nextTime);
+        a.gain.gain.exponentialRampToValueAtTime(0.001, a.nextTime + dur);
+        a.nextTime += step;
+        a.noteIdx++;
+      }
+    } else {
+      stopCarAudio(car);
+    }
+  }
+  function stopAllCarAudio() {
+    rows.forEach(function (row) {
+      if (row.cars) row.cars.forEach(function (c) { stopCarAudio(c); });
+    });
+  }
+
+  function spawnPoliceFlash(row, x) {
+    var flashMat = mat(0x3aa0ff, { emissive: 0x3aa0ff, emissiveIntensity: 1.6, transparent: true, opacity: 0.85 });
+    var flash = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.0), flashMat);
+    flash.rotation.x = -Math.PI / 2;
+    flash.position.set(x, 0.02, 0);
+    row.group.add(flash);
+    flashList.push({ mesh: flash, row: row, t: 0, dur: 0.5 });
+  }
+
   function updateWorld(dt) {
     worldTime += dt;
+    // update road flashes
+    for (var fi = flashList.length - 1; fi >= 0; fi--) {
+      var f = flashList[fi];
+      f.t += dt;
+      var k = f.t / f.dur;
+      if (k >= 1) { try { f.row.group.remove(f.mesh); } catch (e) {} flashList.splice(fi, 1); continue; }
+      f.mesh.scale.set(1 + k * 2.4, 1, 1);
+      if (f.mesh.material) { f.mesh.material.opacity = 0.85 * (1 - k); f.mesh.material.emissiveIntensity = 1.6 * (1 - k); }
+    }
+    // police car light flashing
+    // (handled per-car below)
+
     waterTex.offset.x -= dt * 0.06;
     waterTex.offset.y = Math.sin(worldTime * 0.6) * 0.02;
     rainbowWaterTex.offset.x -= dt * 0.08;
     rainbowWaterTex.offset.y = Math.sin(worldTime * 0.7 + 1) * 0.02;
 
     rows.forEach(function (row) {
+      // rare police car trigger when player reaches this row
+      if (row.type === "road" && row.policePending && !row.policeTriggered && row.index === Math.round(-player.z)) {
+        row.policeTriggered = true;
+        spawnPoliceFlash(row, player.x);
+        (function (rrow) {
+          setTimeout(function () {
+            if (state !== "playing") return;
+            var rr = rows.get(rrow.index);
+            if (!rr || rr.type !== "road") return;
+            var pdir = Math.random() < 0.5 ? 1 : -1;
+            var pmesh = buildPoliceCar(2.0, pdir);
+            var startX = pdir > 0 ? -LANE_SPAN / 2 - 3 : LANE_SPAN / 2 + 3;
+            pmesh.position.set(startX, 0, 0);
+            rr.group.add(pmesh);
+            rr.cars.push({ x: startX, len: 2.0, dir: pdir, speed: 12 + Math.random() * 3, mesh: pmesh, music: false, siren: true, audio: null, notePhase: 0, police: true });
+          }, 380);
+        })(row);
+      }
       if (row.type === "road") {
         for (var i = 0; i < row.cars.length; i++) {
           var car = row.cars[i];
@@ -7862,6 +8005,26 @@
           if (car.dir > 0 && car.x - car.len / 2 > LANE_SPAN / 2) car.x -= LANE_SPAN;
           if (car.dir < 0 && car.x + car.len / 2 < -LANE_SPAN / 2) car.x += LANE_SPAN;
           car.mesh.position.x = car.x;
+          if (car.music || car.siren) {
+            car.notePhase += dt * 3;
+            if (car.music) {
+              for (var ci = 0; ci < car.mesh.children.length; ci++) {
+                var ch = car.mesh.children[ci];
+                if (ch.userData && ch.userData.note) ch.position.y = 1.0 + Math.sin(car.notePhase + ci) * 0.12;
+              }
+            }
+            if (car.police) {
+              // flash light bar
+              for (var li = 0; li < car.mesh.children.length; li++) {
+                var lch = car.mesh.children[li];
+                if (lch.userData && lch.userData.policeLight) {
+                  var on = (Math.sin(worldTime * 12) > 0) === (lch.userData.policeLight === "blue");
+                  if (lch.material) lch.material.emissiveIntensity = on ? 2.2 : 0.3;
+                }
+              }
+            }
+            updateCarAudio(car, row);
+          }
         }
         // move supercar (flashy, slower)
         if (row.supercar && !row.supercar.collected) {
