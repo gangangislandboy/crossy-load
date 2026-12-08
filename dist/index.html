@@ -2145,9 +2145,9 @@
   </div>
 
   <div class="race-hud" id="raceHud" hidden>
-    <div class="race-side red"><span>RED</span><b id="raceRed">0</b></div>
-    <div class="race-goal">FIRST TEAM TO<br><b id="raceTarget">20</b></div>
-    <div class="race-side blue"><span>BLUE</span><b id="raceBlue">0</b></div>
+    <div class="race-side red"><span>TIME</span><b id="raceRed">60</b></div>
+    <div class="race-goal">TIME LIMIT<br><b id="raceTarget">60</b>s</div>
+    <div class="race-side blue"><span>BEST</span><b id="raceBlue">0</b></div>
     <div class="race-me" id="raceMe">YOU 0 · RED</div>
     <div class="race-ranking" id="raceRanking"></div>
   </div>
@@ -2290,7 +2290,7 @@
     </div>
     <div class="race-body">
       <div id="raceLobby">
-        <p class="live-desc">2-6 players, two teams. Two players can start right away. Everyone runs their own course and the first team to 20 total points wins.</p>
+        <p class="live-desc">2-6 players. Two players can start right away. Everyone runs their own course; the player who goes farthest in 60 seconds wins.</p>
         <button class="btn btn-primary auth-submit" id="createRaceBtn" type="button">Create room</button>
         <div class="live-or">or join a room</div>
         <div class="live-join">
@@ -2311,7 +2311,7 @@
         </div>
         <p class="live-note" id="raceStatus">Waiting for players...</p>
       </div>
-      <p class="auth-note">Team battle is peer-to-peer. Each player has their own course, and team scores are sent live.</p>
+      <p class="auth-note">Race is peer-to-peer. Each player has their own course, and progress is sent live.</p>
     </div>
   </div>
 </div>
@@ -2644,7 +2644,8 @@
   var lobbyRetry = null;
   var liveLobbyAt = 0;
 
-  var RACE_TARGET = 20;
+     var RACE_TARGET = 20;
+   var RACE_TIME = 60;
   try {
     var raceTargetParam = parseInt(new URLSearchParams(window.location.search).get("raceTarget"), 10);
     if (raceTargetParam >= 1 && raceTargetParam <= 60) RACE_TARGET = raceTargetParam;
@@ -2663,8 +2664,9 @@
   var racePlayers = [];
   var raceSelfId = "";
   var raceSelfTeam = "red";
-  var raceRed = 0;
-  var raceBlue = 0;
+     var raceRed = 0;
+   var raceBlue = 0;
+   var raceTimeLeft = RACE_TIME;
   var raceTimer = null;
   var raceCountTimers = [];
 
@@ -7697,7 +7699,7 @@
     pausedFrom = state;
     state = "paused";
     pauseMenu.hidden = false;
-    pauseKicker.textContent = freeMode ? "EXPLORE PAUSED" : raceActive ? "TEAM BATTLE PAUSED" : "RUN PAUSED";
+    pauseKicker.textContent = freeMode ? "EXPLORE PAUSED" : raceActive ? "RACE PAUSED" : "RUN PAUSED";
     pauseSub.textContent = freeMode ? "The meadow is not going anywhere." : "Take a breath. The road can wait.";
     mainMenuBtn.textContent = raceActive ? "Leave battle & main menu" : "Main Menu";
     keyState.up = keyState.down = keyState.left = keyState.right = false;
@@ -9253,6 +9255,7 @@
     raceSelfTeam = "red";
     raceRed = 0;
     raceBlue = 0;
+    raceTimeLeft = RACE_TIME;
     raceBestSelf = 0;
   }
 
@@ -9346,10 +9349,7 @@
       name.textContent = (p.name || "Player") + (p.id === raceSelfId ? " (you)" : "");
       row.appendChild(name);
 
-      var tag = document.createElement("span");
-      tag.className = "team-tag " + (p.team === "red" ? "red" : "blue");
-      tag.textContent = p.team === "red" ? "RED" : "BLUE";
-      row.appendChild(tag);
+      // (individual mode: no team tag)
 
       raceRoster.appendChild(row);
     });
@@ -9370,11 +9370,12 @@
 
   function raceUpdateHud() {
     raceRecalc();
-    raceRedEl.textContent = raceRed;
-    raceBlueEl.textContent = raceBlue;
-    raceTargetEl.textContent = RACE_TARGET;
+    raceRedEl.textContent = Math.ceil(raceTimeLeft);
+    var best = racePlayers.length ? Math.max.apply(null, racePlayers.map(function (p) { return p.best || 0; })) : 0;
+    raceBlueEl.textContent = best;
+    raceTargetEl.textContent = RACE_TIME;
     var me = racePlayerById(raceSelfId);
-    raceMe.textContent = "YOU " + (me ? me.best : raceBestSelf) + " · " + raceSelfTeam.toUpperCase();
+    raceMe.textContent = "YOU " + (me ? me.best : raceBestSelf) + " rows";
     if (raceRanking) {
       var sorted = racePlayers.slice().sort(function (a, b) { return (b.score || b.best || 0) - (a.score || a.best || 0); });
       raceRanking.innerHTML = "";
@@ -9497,7 +9498,7 @@
     function welcome() {
       var player = racePlayerById(conn.peer);
       if (player) player.connected = true;
-      raceSendTo(conn, { t: "welcome", id: conn.peer, target: RACE_TARGET, players: racePublicPlayers() });
+      raceSendTo(conn, { t: "welcome", id: conn.peer, target: RACE_TARGET, time: RACE_TIME, players: racePublicPlayers() });
       raceBroadcast({ t: "roster", players: racePublicPlayers() });
       raceRenderRoster();
       registerRaceInLobby();
@@ -9716,12 +9717,15 @@
     if (msg.t === "state") {
       raceRed = Number(msg.red) || 0;
       raceBlue = Number(msg.blue) || 0;
+      if (isFinite(msg.time)) raceTimeLeft = Number(msg.time);
       raceSetPlayers(msg.players);
       return;
     }
 
     if (msg.t === "start") {
       RACE_TARGET = Math.max(1, Number(msg.target) || RACE_TARGET);
+      if (isFinite(msg.time)) RACE_TIME = Number(msg.time);
+      raceTimeLeft = RACE_TIME;
       if (isFinite(msg.seed)) raceSeed = Number(msg.seed) >>> 0 || raceSeed;
       if (msg.you) raceSelfId = String(msg.you);
       raceSetPlayers(msg.players);
@@ -9736,7 +9740,7 @@
       raceActive = false;
       if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
       raceCount.hidden = true;
-      raceShowResult(msg.winner && msg.winner === raceSelfTeam, msg.winner == null, Number(msg.red) || raceRed, Number(msg.blue) || raceBlue);
+      raceShowResult(msg.winner === raceSelfId, msg.winner == null, msg.winner);
       return;
     }
 
@@ -9764,6 +9768,7 @@
       raceSendTo(c.conn, {
         t: "start",
         target: RACE_TARGET,
+        time: RACE_TIME,
         seed: raceSeed,
         players: racePublicPlayers(),
         you: c.id
@@ -9881,6 +9886,7 @@
     raceClearAvatars();
     raceActive = true;
     raceOver = false;
+    raceTimeLeft = RACE_TIME;
     raceBestSelf = 0;
     authModal.hidden = true;
     gachaModal.hidden = true;
@@ -9946,7 +9952,8 @@
     if (!raceActive || raceOver) return;
     raceSyncSelf();
     if (raceHost) {
-      raceBroadcast({ t: "state", red: raceRed, blue: raceBlue, players: racePublicPlayers() });
+      raceTimeLeft = Math.max(0, raceTimeLeft - 0.2);
+      raceBroadcast({ t: "state", red: raceRed, blue: raceBlue, time: raceTimeLeft, players: racePublicPlayers() });
       raceCheckWin();
     } else {
       raceSend({ t: "progress", best: raceBestSelf, score: runScore, ch: selected, x: player.x, z: player.z, yaw: player.targetYaw || player.yaw || 0, alive: !!player.alive });
@@ -9967,24 +9974,31 @@
 
   function raceCheckWin() {
     if (!raceHost || raceOver) return;
-    if (raceRed >= RACE_TARGET) raceFinish("red");
-    else if (raceBlue >= RACE_TARGET) raceFinish("blue");
+    if (raceTimeLeft <= 0) {
+      // winner = player with highest best
+      var winner = null;
+      racePlayers.forEach(function (p) { if (!winner || (p.best || 0) > (winner.best || 0)) winner = p; });
+      raceFinish(winner ? winner.id : null);
+    }
   }
 
-  function raceFinish(winnerTeam) {
+  function raceFinish(winnerId) {
     if (!raceHost || raceOver) return;
     raceOver = true;
     raceActive = false;
     if (raceTimer) { clearInterval(raceTimer); raceTimer = null; }
     raceCount.hidden = true;
-    raceBroadcast({ t: "over", winner: winnerTeam, red: raceRed, blue: raceBlue, players: racePublicPlayers() });
-    raceShowResult(winnerTeam === raceSelfTeam, false, raceRed, raceBlue);
+    raceBroadcast({ t: "over", winner: winnerId, time: raceTimeLeft, players: racePublicPlayers() });
+    var youWin = (winnerId === raceSelfId);
+    raceShowResult(youWin, false, winnerId);
   }
 
-  function raceShowResult(youWin, disconnected, red, blue) {
+  function raceShowResult(youWin, disconnected, winnerId) {
     raceResult.hidden = false;
-    raceResultTitle.textContent = disconnected ? "Match ended" : (youWin ? "Your team wins!" : "Your team lost");
-    raceResultLine.textContent = "RED " + red + " - " + blue + " BLUE";
+    var winnerName = "";
+    racePlayers.forEach(function (p) { if (p.id === winnerId) winnerName = p.name; });
+    raceResultTitle.textContent = disconnected ? "Match ended" : (youWin ? "You win!" : (winnerName ? winnerName + " wins!" : "Time's up!"));
+    raceResultLine.textContent = "Winner: " + (winnerName || "-") + " (" + (racePlayers.length ? Math.max.apply(null, racePlayers.map(function (p) { return p.best || 0; })) : 0) + " rows)";
     raceRematch.hidden = !!disconnected;
     raceRematch.disabled = false;
     raceRematch.textContent = raceHost ? "Rematch" : "Ask for rematch";
@@ -10004,7 +10018,7 @@
 
   function raceLeave() {
     raceClearAvatars();
-    if (raceHost) raceBroadcast({ t: "over", winner: null, red: raceRed, blue: raceBlue, players: racePublicPlayers() });
+    if (raceHost) raceBroadcast({ t: "over", winner: null, players: racePublicPlayers() });
     else raceSend({ t: "bye" });
     raceStopPeer();
     raceActive = false;
