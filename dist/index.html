@@ -4038,10 +4038,10 @@
       var nx = player.x + dx, nz = player.z + dz;
       if (freeCellFree(nx, nz)) {
         freeStep.gap = 0;
-        // queue a slide step after a tiny delay
+        // queue a slide step with minimal delay for a smooth glide
         setTimeout(function () {
           if (freeMode && state === "free" && !freeStep.active && freeZone === "snow") beginFreeStep(dx, dz);
-        }, 40);
+        }, 8);
       }
     }
   }
@@ -4921,7 +4921,7 @@
       var ease = p * p * (3 - 2 * p);
       player.x = freeStep.fromX + (freeStep.toX - freeStep.fromX) * ease;
       player.z = freeStep.fromZ + (freeStep.toZ - freeStep.fromZ) * ease;
-      player.hopH = Math.sin(p * Math.PI) * 0.11;
+      player.hopH = (freeZone === "snow") ? 0 : Math.sin(p * Math.PI) * 0.11;
       if (p >= 1) finishFreeStep();
     } else {
       if (freeStep.gap > 0) freeStep.gap = Math.max(0, freeStep.gap - dt);
