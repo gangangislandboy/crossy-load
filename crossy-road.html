@@ -4026,6 +4026,7 @@
     }
     freeStep.active = true;
     freeStep.t = 0;
+    freeStep.jump = false;
     freeStep.fromX = player.x;
     freeStep.fromZ = player.z;
     playJumpNote();
@@ -4059,6 +4060,7 @@
     if (!freeMode || state !== "free" || !player.alive || freeStep.active) return;
     freeStep.active = true;
     freeStep.t = 0;
+    freeStep.jump = true;
     freeStep.fromX = player.x;
     freeStep.fromZ = player.z;
     playJumpNote();
@@ -4076,6 +4078,7 @@
     player.z = freeStep.toZ;
     player.hopH = 0;
     freeStep.active = false;
+    freeStep.jump = false;
     freeStep.t = 0;
     freeStep.gap = FREE_STEP_GAP;
     spawnBurst(player.x, 0.06, player.z, [0xeaf4dc, 0xffffff, 0xd7e8c2], 2, 0.45, 0.035);
@@ -4829,7 +4832,7 @@
     playerGroup.visible = true;
     blobShadow.visible = true;
     player.x = 0; player.z = 0; player.hopH = 0; player.baseY = 0; player.row = 0; player.ride = null; player.alive = true; player.targetYaw = 0;
-    freeStep.active = false; freeStep.gap = 0;
+    freeStep.active = false; freeStep.gap = 0; freeStep.jump = false;
     playerGroup.position.set(0, 0, 0);
     camTarget.set(0, 0.8, -2.0);
     camera.position.copy(camTarget).add(camOffset);
@@ -4985,7 +4988,7 @@
       var ease = p * p * (3 - 2 * p);
       player.x = freeStep.fromX + (freeStep.toX - freeStep.fromX) * ease;
       player.z = freeStep.fromZ + (freeStep.toZ - freeStep.fromZ) * ease;
-      player.hopH = (freeZone === "snow") ? 0 : Math.sin(p * Math.PI) * 0.11;
+      player.hopH = (freeZone === "snow") ? 0 : (freeStep.jump ? Math.sin(p * Math.PI) * 0.5 : Math.sin(p * Math.PI) * 0.11);
       if (p >= 1) finishFreeStep();
     } else {
       if (freeStep.gap > 0) freeStep.gap = Math.max(0, freeStep.gap - dt);
@@ -7395,7 +7398,7 @@
   var freeObstacles = [];
   var freeTime = 0;
   var freeMove = { x: 0, z: 0 };
-  var freeStep = { active: false, t: 0, gap: 0, fromX: 0, fromZ: 0, toX: 0, toZ: 0 };
+     var freeStep = { active: false, t: 0, gap: 0, fromX: 0, fromZ: 0, toX: 0, toZ: 0, jump: false };
   var freeSigns = [];
   var freeFX = [];
   var freeZone = "meadow";
