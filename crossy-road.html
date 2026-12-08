@@ -5801,32 +5801,34 @@
 
   function buildUnicorn() {
     var g = new THREE.Group();
-    var white = mat(0xfff3fa);
-    var pink = mat(0xf7cfe6);
-    var gold = mat(0xffcc3f, { metalness: 0.6, roughness: 0.3 });
-
-    var body = piece(GS.ball(0.3), white, 0, 0.44, 0, g);
-    body.scale.set(1.15, 1.02, 1.45);
-    piece(GS.ball(0.23), white, 0, 0.75, -0.2, g);
-
-    var horn = piece(GS.cone(0.06, 0.28, 8), gold, 0, 1.0, -0.3, g);
-    horn.rotation.x = -0.35;
-
-    addCuteFace(g, { y: 0.788, z: -0.396, spread: 0.09, r: 0.044, pupil: 0x4a3b52, blushY: 0.738, blushX: 0.15, smileY: 0.678, smileZ: -0.442, smileR: 0.032 });
+    var white = mat(0xfff6fb);
+    var pink = mat(0xf2a7d6);
+    var gold = mat(0xffd24a, { metalness: 0.65, roughness: 0.25 });
+    var mane = mat(0xff8fb1);
+    var hoof = mat(0x4a3b52);
+    var body = piece(GS.ball(0.34), white, 0, 0.5, 0.1, g);
+    body.scale.set(1.35, 0.85, 1.0);
+    var neck = piece(GS.cyl(0.12, 0.14, 0.45, 10), white, 0, 0.82, -0.25, g);
+    neck.rotation.x = -0.35;
+    var head = piece(GS.ball(0.2), white, 0, 1.0, -0.45, g);
+    head.scale.set(1.05, 0.9, 1.1);
+    piece(GS.ball(0.12), white, 0, 0.95, -0.62, g);
+    var horn = piece(GS.cone(0.05, 0.32, 8), gold, 0, 1.18, -0.5, g);
+    horn.rotation.x = -0.5;
     [-1, 1].forEach(function (s) {
-      var ear = piece(GS.cone(0.07, 0.16, 4), pink, s * 0.14, 0.93, -0.16, g);
-      ear.rotation.z = s * 0.25;
-      piece(GS.cyl(0.05, 0.055, 0.22, 6), white, s * 0.15, 0.11, -0.12, g).castShadow = false;
-      piece(GS.cyl(0.05, 0.055, 0.22, 6), white, s * 0.15, 0.11, 0.12, g).castShadow = false;
+      var ear = piece(GS.cone(0.06, 0.16, 4), pink, s * 0.12, 1.12, -0.4, g);
+      ear.rotation.z = s * 0.3;
     });
-
-    var maneColors = [0xff8fb1, 0xffc46b, 0x8fd6ff, 0xa8f0b0];
-    maneColors.forEach(function (c, i) {
-      piece(GS.ball(0.085 - i * 0.008, 10), mat(c), 0, 0.93 - i * 0.14, 0.02 + i * 0.09, g);
+    for (var i = 0; i < 5; i++) {
+      piece(GS.ball(0.09, 10), mane, 0, 0.95 - i * 0.12, -0.32 + i * 0.08, g);
+    }
+    [[-0.18, -0.05], [0.18, -0.05], [-0.18, 0.35], [0.18, 0.35]].forEach(function (p) {
+      piece(GS.cyl(0.07, 0.08, 0.42, 8), white, p[0], 0.28, p[1], g);
+      piece(GS.ball(0.075, 8), hoof, p[0], 0.06, p[1], g).castShadow = false;
     });
-    maneColors.forEach(function (c, i) {
-      piece(GS.ball(0.07 - i * 0.008, 10), mat(c), 0, 0.6 + i * 0.03, 0.42 + i * 0.06, g);
-    });
+    var tail = piece(GS.cone(0.08, 0.4, 8), mane, 0, 0.62, 0.45, g);
+    tail.rotation.x = 0.9;
+    addCuteFace(g, { y: 1.0, z: -0.55, spread: 0.08, r: 0.04, pupil: 0x4a3b52, blushY: 0.95, blushX: 0.12, smileY: 0.88, smileZ: -0.58, smileR: 0.03 });
     return g;
   }
 
@@ -6765,30 +6767,32 @@
     var fur = mat(0xf2c48a);
     var light = mat(0xfff3df);
     var pink = mat(0xf2a0ad);
-
-    var body = piece(GS.ball(0.31), fur, 0, 0.42, 0, g);
-    body.scale.set(1.2, 1.02, 1.25);
-    piece(GS.ball(0.23), fur, 0, 0.76, -0.14, g);
-
-    addCuteFace(g, { y: 0.795, z: -0.355, spread: 0.095, r: 0.05, pupil: 0x2b2220, openSmile: true, smileY: 0.705, smileZ: -0.39, smileR: 0.034, blushY: 0.75, blushX: 0.165 });
-
+    var dark = mat(0x6b4a35);
+    var body = piece(GS.ball(0.34), fur, 0, 0.4, 0, g);
+    body.scale.set(1.15, 0.95, 1.15);
+    var head = piece(GS.ball(0.26), fur, 0, 0.78, -0.1, g);
+    head.scale.set(1.1, 0.95, 1.05);
     [-1, 1].forEach(function (s) {
-      var ear = piece(GS.ball(0.075, 10), fur, s * 0.145, 0.95, -0.12, g);
-      ear.scale.set(1, 1, 0.6);
-      var inner = piece(GS.ball(0.042, 8), pink, s * 0.145, 0.95, -0.155, g);
-      inner.scale.set(0.9, 0.9, 0.4);
+      var cheek = piece(GS.ball(0.16), light, s * 0.22, 0.72, -0.22, g);
+      cheek.scale.set(1.1, 0.85, 0.9);
+    });
+    [-1, 1].forEach(function (s) {
+      var ear = piece(GS.ball(0.09, 10), fur, s * 0.18, 1.0, -0.05, g);
+      ear.scale.set(1, 0.7, 0.6);
+      var inner = piece(GS.ball(0.05, 8), pink, s * 0.18, 1.0, -0.08, g);
+      inner.scale.set(0.9, 0.6, 0.5);
       inner.castShadow = false;
-
-      var cheek = piece(GS.ball(0.12), light, s * 0.17, 0.71, -0.345, g);
-      cheek.scale.set(1.1, 0.75, 0.65);
-      var arm = piece(GS.ball(0.1, 10), fur, s * 0.31, 0.42, -0.02, g);
-      arm.scale.set(0.6, 1, 0.8);
-      var foot = piece(GS.ball(0.11, 10), fur, s * 0.13, 0.07, -0.12, g);
-      foot.scale.set(1, 0.55, 1.3);
+    });
+    [-1, 1].forEach(function (s) {
+      var paw = piece(GS.ball(0.1), fur, s * 0.28, 0.18, -0.18, g);
+      paw.scale.set(0.9, 0.6, 1.1);
+      var foot = piece(GS.ball(0.11), fur, s * 0.13, 0.07, 0.05, g);
+      foot.scale.set(1, 0.55, 1.2);
       foot.castShadow = false;
     });
-
-    piece(GS.ball(0.06, 8), light, 0, 0.48, 0.36, g).castShadow = false;
+    piece(GS.ball(0.07, 8), fur, 0, 0.3, 0.35, g).castShadow = false;
+    piece(GS.ball(0.07, 8), dark, 0, 0.32, -0.32, g);
+    addCuteFace(g, { y: 0.82, z: -0.3, spread: 0.1, r: 0.05, pupil: 0x2b2220, openSmile: true, smileY: 0.73, smileZ: -0.34, smileR: 0.034, blushY: 0.77, blushX: 0.18 });
     return g;
   }
 
@@ -6875,36 +6879,37 @@
     var g = new THREE.Group();
     var orange = mat(0xf07a32);
     var red = mat(0xd93f3f);
-    var gold = mat(0xffc94a, { emissive: 0x8a4a00, emissiveIntensity: 0.2 });
-
-    var body = piece(GS.ball(0.3, 16), orange, 0, 0.45, 0, g);
-    body.scale.set(1.08, 1.05, 1.3);
-    piece(GS.ball(0.2, 14), orange, 0, 0.8, -0.18, g);
-
-    var beak = piece(GS.cone(0.055, 0.17, 8), gold, 0, 0.78, -0.38, g);
+    var gold = mat(0xffc94a, { emissive: 0x8a4a00, emissiveIntensity: 0.25 });
+    var flame = mat(0xff5500, { emissive: 0xff5500, emissiveIntensity: 0.8 });
+    var body = piece(GS.ball(0.28), orange, 0, 0.5, 0, g);
+    body.scale.set(1.0, 0.95, 1.25);
+    piece(GS.ball(0.18), orange, 0, 0.82, -0.15, g);
+    var beak = piece(GS.cone(0.05, 0.16, 8), gold, 0, 0.8, -0.34, g);
     beak.rotation.x = -Math.PI / 2;
     beak.castShadow = false;
-
-    addCuteFace(g, { y: 0.835, z: -0.35, spread: 0.09, r: 0.047, pupil: 0x2b1a1a, openSmile: true, smileY: 0.735, smileZ: -0.39, smileR: 0.033, blushY: 0.785, blushX: 0.16 });
-
+    for (var i = 0; i < 5; i++) {
+      var c = piece(GS.cone(0.04, 0.22, 6), i % 2 ? flame : gold, (i - 2) * 0.06, 1.02, -0.1, g);
+      c.rotation.z = (i - 2) * 0.2;
+      c.rotation.x = -0.2;
+    }
     [-1, 1].forEach(function (s) {
-      var wing = piece(GS.ball(0.2, 12), red, s * 0.34, 0.5, 0.03, g);
-      wing.scale.set(0.3, 1.1, 0.8);
-      wing.rotation.z = s * 0.4;
-      var tip = piece(GS.ball(0.11, 10), gold, s * 0.38, 0.31, 0.04, g);
-      tip.scale.set(0.45, 1.2, 0.55);
-      piece(GS.cyl(0.06, 0.07, 0.17, 8), gold, s * 0.12, 0.08, -0.1, g).castShadow = false;
+      var wing = piece(GS.ball(0.22, 12), red, s * 0.32, 0.55, 0.05, g);
+      wing.scale.set(0.35, 1.15, 0.9);
+      wing.rotation.z = s * 0.5;
+      for (var j = 0; j < 3; j++) {
+        var tip = piece(GS.cone(0.05, 0.35, 6), flame, s * (0.42 + j * 0.06), 0.45 - j * 0.08, 0.15, g);
+        tip.rotation.z = s * (0.6 + j * 0.1);
+      }
     });
-
-    for (var i = 0; i < 4; i++) {
-      var crest = piece(GS.cone(0.03 + i * 0.004, 0.18 + i * 0.03, 6), i % 2 ? gold : red, 0.02 + i * 0.05, 1.03 - i * 0.02, 0.02, g);
-      crest.rotation.z = (i - 1.5) * 0.25;
+    for (var j = 0; j < 4; j++) {
+      var tail = piece(GS.cone(0.05, 0.55, 6), j % 2 ? flame : red, (j - 1.5) * 0.12, 0.45, 0.45, g);
+      tail.rotation.x = 1.1;
+      tail.rotation.z = (j - 1.5) * 0.15;
     }
-    for (var j = 0; j < 3; j++) {
-      var tail = piece(GS.cone(0.06, 0.5, 7), j === 1 ? gold : red, (j - 1) * 0.17, 0.5, 0.48, g);
-      tail.rotation.x = 1.25;
-      tail.rotation.z = (j - 1) * 0.3;
-    }
+    [-1, 1].forEach(function (s) {
+      piece(GS.cyl(0.04, 0.05, 0.22, 8), gold, s * 0.1, 0.12, -0.05, g).castShadow = false;
+    });
+    addCuteFace(g, { y: 0.86, z: -0.3, spread: 0.09, r: 0.045, pupil: 0x2b1a1a, openSmile: true, smileY: 0.76, smileZ: -0.34, smileR: 0.033, blushY: 0.8, blushX: 0.15 });
     return g;
   }
 
