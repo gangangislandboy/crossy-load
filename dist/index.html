@@ -2683,9 +2683,15 @@
   var selected = guestData.selected;
   var currentSkin = selected;
   var unlocked = new Set();
+  var earnedRich = new Set();
+  var RICH_IDS = ["elon", "maxv", "kanye", "bezos", "gates", "zuck"];
   var rainbowThumbMap = {};
   var carDeathCount = parseInt(lsGet("crossy.carDeaths", "0"), 10) || 0;
+  var guestEarned = readJSON("crossy.earnedRich", null);
+  if (Array.isArray(guestEarned)) guestEarned.forEach(function (id) { if (typeof id === "string") earnedRich.add(id); });
   guestData.unlocked.forEach(function (id) { if (typeof id === "string") unlocked.add(id); });
+  // lock rich characters not directly earned
+  RICH_IDS.forEach(function (id) { if (!earnedRich.has(id)) unlocked.delete(id); });
   if (!unlocked.has("chicken")) unlocked.add("chicken");
   var records = normalizeRecords(guestData.records);
 
@@ -2709,6 +2715,7 @@
       best: best,
       selected: selected,
       unlocked: Array.from(unlocked),
+      earnedRich: Array.from(earnedRich),
       records: records.slice(0, 10),
       updated: Date.now()
     };
@@ -2720,11 +2727,15 @@
     coins = Math.max(0, parseInt(data.coins, 10) || 0);
     selected = typeof data.selected === "string" ? data.selected : "chicken";
     unlocked = new Set();
+    earnedRich = new Set();
+    if (Array.isArray(data.earnedRich)) data.earnedRich.forEach(function (id) { if (typeof id === "string") earnedRich.add(id); });
     if (Array.isArray(data.unlocked)) {
       data.unlocked.forEach(function (id) { if (typeof id === "string") unlocked.add(id); });
     }
+    // lock rich characters not directly earned
+    RICH_IDS.forEach(function (id) { if (!earnedRich.has(id)) unlocked.delete(id); });
     if (!unlocked.has("chicken")) unlocked.add("chicken");
-    CHARACTERS.forEach(function (ch) { if (!ch.cost && !ch.gacha && !ch.secret) unlocked.add(ch.id); });
+    CHARACTERS.forEach(function (ch) { if (!ch.cost && !ch.gacha && !ch.secret && !ch.rarity) unlocked.add(ch.id); });
     records = normalizeRecords(data.records);
   }
 
@@ -2736,6 +2747,7 @@
       lsSet("crossy.best", String(best));
       lsSet("crossy.coins", String(coins));
       lsSet("crossy.unlocked", JSON.stringify(Array.from(unlocked)));
+      lsSet("crossy.earnedRich", JSON.stringify(Array.from(earnedRich)));
       lsSet("crossy.selected", selected);
       lsSet(GUEST_RECORDS_KEY, JSON.stringify(records.slice(0, 10)));
     }
@@ -4691,7 +4703,7 @@
   ];
 
   CHARACTERS.forEach(function (ch) {
-    if (!ch.cost && !ch.gacha && !ch.secret) unlocked.add(ch.id);
+    if (!ch.cost && !ch.gacha && !ch.secret && !ch.rarity) unlocked.add(ch.id);
   });
 
   var GACHA_COST = 30;
@@ -6630,6 +6642,7 @@
     var id = locked[Math.floor(Math.random() * locked.length)];
     var ch = characterById(id);
     unlocked.add(id);
+    earnedRich.add(id);
     persist();
     showCharacterUnlock(id);
     spawnBurst(player.x, 0.6, player.z, [0xffd700, 0xfff0a8, 0xffb300], 14, 2.6, 0.07);
@@ -10060,7 +10073,7 @@
     });
     var unlockAll = document.getElementById("adminUnlockAll");
     if (unlockAll) unlockAll.addEventListener("click", function () {
-      CHARACTERS.forEach(function (ch) { unlocked.add(ch.id); });
+      CHARACTERS.forEach(function (ch) { unlocked.add(ch.id); if (RICH_IDS.indexOf(ch.id) >= 0) earnedRich.add(ch.id); });
       persist();
       toast("All characters unlocked");
     });
