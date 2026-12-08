@@ -3942,13 +3942,13 @@
     if (!freeMode || state !== "free" || !player.alive || freeStep.active) return false;
     var len = Math.hypot(dx, dz);
     if (len < 0.01) return false;
-    if (Math.abs(dx) >= Math.abs(dz)) {
-      dx = dx >= 0 ? 1 : -1;
-      dz = 0;
-    } else {
-      dz = dz >= 0 ? 1 : -1;
-      dx = 0;
-    }
+    // allow 8-direction (including diagonal) movement
+    var sx = (Math.abs(dx) > 0.3) ? (dx > 0 ? 1 : -1) : 0;
+    var sz = (Math.abs(dz) > 0.3) ? (dz > 0 ? 1 : -1) : 0;
+    if (sx === 0 && sz === 0) return false;
+    // keep diagonal speed consistent with cardinal
+    if (sx !== 0 && sz !== 0) { sx *= 0.70710678; sz *= 0.70710678; }
+    dx = sx; dz = sz;
     var nx = player.x + dx * FREE_STEP;
     var nz = player.z + dz * FREE_STEP;
     if (!freeCellFree(nx, nz)) {
